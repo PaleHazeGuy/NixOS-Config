@@ -12,5 +12,8 @@
 	};
 
 	systemSettings = {
+		programs = {
+			config-controller.enable = true;
+		};
 	};
 }
