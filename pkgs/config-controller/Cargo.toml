@@ -8,4 +8,6 @@ name = "nxc"
 path = "src/main.rs"
 
 [dependencies]
+rnix = "0.12"
+rowan = "0.15"
 signal-hook = "0.3"

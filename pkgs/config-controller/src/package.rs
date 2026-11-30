@@ -1,10 +1,5 @@
-use crate::new_module::valid_name;
-use std::{
-    cmp::Reverse,
-    io::{self, Write},
-    path::Path,
-    process::Command,
-};
+use crate::{new_module::valid_name, prompt};
+use std::{cmp::Reverse, path::Path, process::Command};
 
 /// the nixpkgs pinned in flake.lock, with the config's own overlays
 const PKGS: &str = r#"let
@@ -119,24 +114,8 @@ fn pick(name: &str, matches: &[String]) -> Result<String, String> {
         println!("  {}) {found}", i + 1);
     }
 
-    loop {
-        print!("number (enter to cancel): ");
-        io::stdout().flush().map_err(|e| e.to_string())?;
-
-        let mut line = String::new();
-        let read = io::stdin()
-            .read_line(&mut line)
-            .map_err(|e| e.to_string())?;
-        let line = line.trim();
-        if read == 0 || line.is_empty() {
-            return Err("cancelled, nothing created".to_string());
-        }
-
-        match line.parse::<usize>() {
-            Ok(n) if (1..=matches.len()).contains(&n) => return Ok(matches[n - 1].clone()),
-            _ => println!("pick 1-{}", matches.len()),
-        }
-    }
+    let n = prompt::number(1, matches.len())?;
+    Ok(matches[n - 1].clone())
 }
 
 #[cfg(test)]

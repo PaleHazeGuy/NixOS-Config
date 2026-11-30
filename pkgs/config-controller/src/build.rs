@@ -1,3 +1,4 @@
+use crate::git;
 use signal_hook::{
     consts::{SIGHUP, SIGINT, SIGQUIT, SIGTERM},
     flag,
@@ -92,6 +93,18 @@ pub fn run(config_dir: &Path, mode: Mode) -> Result<(), String> {
     Ok(())
 }
 
+/// reinstalls nxc from the config's current source
+pub fn update_nxc(config_dir: &Path) -> Result<(), String> {
+    let dir = config_dir
+        .canonicalize()
+        .map_err(|e| format!("{}: {e}", config_dir.display()))?;
+    check_untracked(&dir)?;
+    execute(
+        &mut Command::new(dir.join("init.sh")),
+        &AtomicBool::new(false),
+    )
+}
+
 fn confirm() -> Result<(), String> {
     println!("This replaces the running system until you reboot.");
     println!("Anything missing from this config, like the desktop, stops now. Save your work.");
@@ -108,14 +121,8 @@ fn confirm() -> Result<(), String> {
     Ok(())
 }
 
-fn git(dir: &Path) -> Command {
-    let mut command = Command::new("git");
-    command.arg("-C").arg(dir);
-    command
-}
-
 fn check_untracked(dir: &Path) -> Result<(), String> {
-    let output = git(dir)
+    let output = git::command(dir)
         .args(["ls-files", "--others", "--exclude-standard"])
         .output()
         .map_err(|e| format!("cannot run git: {e}"))?;
@@ -140,7 +147,7 @@ impl StagedSecrets {
     fn add(dir: PathBuf) -> Result<Self, String> {
         // created first so a half finished add is also undone
         let staged = StagedSecrets(dir);
-        let status = git(&staged.0)
+        let status = git::command(&staged.0)
             .args(["add", "-f", "--", "secrets"])
             .status()
             .map_err(|e| format!("cannot run git: {e}"))?;
@@ -153,7 +160,7 @@ impl StagedSecrets {
 
 impl Drop for StagedSecrets {
     fn drop(&mut self) {
-        let status = git(&self.0)
+        let status = git::command(&self.0)
             .args(["rm", "-r", "-f", "--cached", "--quiet", "--ignore-unmatch"])
             .args(["--", "secrets"])
             .process_group(0)
