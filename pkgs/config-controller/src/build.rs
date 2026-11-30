@@ -1,0 +1,220 @@
+use signal_hook::{
+    consts::{SIGHUP, SIGINT, SIGQUIT, SIGTERM},
+    flag,
+};
+use std::{
+    env,
+    io::{self, Write},
+    os::unix::process::CommandExt,
+    path::{Path, PathBuf},
+    process::Command,
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc,
+    },
+};
+
+const NIX_FLAGS: [&str; 2] = ["--extra-experimental-features", "nix-command flakes"];
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum Mode {
+    Debug,
+    Test,
+}
+
+pub fn run(config_dir: &Path, mode: Mode) -> Result<(), String> {
+    let dir = config_dir
+        .canonicalize()
+        .map_err(|e| format!("{}: {e}", config_dir.display()))?;
+    if !dir.join("flake.nix").is_file() {
+        return Err(format!("no flake.nix in {}", dir.display()));
+    }
+    check_untracked(&dir)?;
+
+    if mode == Mode::Test {
+        // without them the template user would replace yours
+        if !dir.join("secrets/default.nix").is_file() {
+            return Err("secrets/default.nix is missing".to_string());
+        }
+        confirm()?;
+    }
+
+    // catch signals so Ctrl+C stops the current command but we still clean up
+    let stop = Arc::new(AtomicBool::new(false));
+    for signal in [SIGINT, SIGTERM, SIGHUP, SIGQUIT] {
+        flag::register(signal, Arc::clone(&stop)).map_err(|e| e.to_string())?;
+    }
+
+    let _secrets = match mode {
+        Mode::Test => Some(StagedSecrets::add(dir.clone())?),
+        Mode::Debug => None,
+    };
+
+    let host = only_name(&dir, "nixosConfigurations")?;
+    let home = only_name(&dir, "homeConfigurations")?;
+
+    if mode == Mode::Test {
+        let me = env::var("USER").map_err(|_| "USER is not set".to_string())?;
+        if home.split('@').next() != Some(me.as_str()) {
+            return Err(format!(
+                "the config is for '{home}' but you are '{me}', testing it could remove your account"
+            ));
+        }
+    }
+
+    let dir_text = dir.display();
+
+    println!("==> build NixOS ({host})");
+    nix_build(
+        &format!("{dir_text}#nixosConfigurations.{host}.config.system.build.toplevel"),
+        &stop,
+    )?;
+
+    println!("==> build Home Manager ({home})");
+    nix_build(
+        &format!("{dir_text}#homeConfigurations.\"{home}\".activationPackage"),
+        &stop,
+    )?;
+
+    if mode == Mode::Debug {
+        println!("build ok, nothing applied");
+        return Ok(());
+    }
+
+    println!("==> nixos-rebuild test");
+    execute(
+        Command::new("sudo")
+            .args(["nixos-rebuild", "test", "--flake"])
+            .arg(format!("{dir_text}#{host}")),
+        &stop,
+    )?;
+    println!("done, reboot to go back (Home Manager was built but not applied)");
+    Ok(())
+}
+
+fn confirm() -> Result<(), String> {
+    println!("This replaces the running system until you reboot.");
+    println!("Anything missing from this config, like the desktop, stops now. Save your work.");
+    print!("type yes to continue: ");
+    io::stdout().flush().map_err(|e| e.to_string())?;
+
+    let mut answer = String::new();
+    io::stdin()
+        .read_line(&mut answer)
+        .map_err(|e| e.to_string())?;
+    if answer.trim() != "yes" {
+        return Err("cancelled".to_string());
+    }
+    Ok(())
+}
+
+fn git(dir: &Path) -> Command {
+    let mut command = Command::new("git");
+    command.arg("-C").arg(dir);
+    command
+}
+
+fn check_untracked(dir: &Path) -> Result<(), String> {
+    let output = git(dir)
+        .args(["ls-files", "--others", "--exclude-standard"])
+        .output()
+        .map_err(|e| format!("cannot run git: {e}"))?;
+    if !output.status.success() {
+        return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
+    }
+
+    let files = String::from_utf8_lossy(&output.stdout);
+    if !files.trim().is_empty() {
+        return Err(format!(
+            "the flake can't see untracked files, git add them first:\n{}",
+            files.trim()
+        ));
+    }
+    Ok(())
+}
+
+/// secrets/ is ignored by git, so it has to be staged for the flake to see it
+struct StagedSecrets(PathBuf);
+
+impl StagedSecrets {
+    fn add(dir: PathBuf) -> Result<Self, String> {
+        // created first so a half finished add is also undone
+        let staged = StagedSecrets(dir);
+        let status = git(&staged.0)
+            .args(["add", "-f", "--", "secrets"])
+            .status()
+            .map_err(|e| format!("cannot run git: {e}"))?;
+        if !status.success() {
+            return Err("could not stage secrets/".to_string());
+        }
+        Ok(staged)
+    }
+}
+
+impl Drop for StagedSecrets {
+    fn drop(&mut self) {
+        let status = git(&self.0)
+            .args(["rm", "-r", "-f", "--cached", "--quiet", "--ignore-unmatch"])
+            .args(["--", "secrets"])
+            .process_group(0)
+            .status();
+        if !status.is_ok_and(|s| s.success()) {
+            eprintln!(
+                "warning: secrets/ may still be staged, run: git -C {} rm -r --cached secrets",
+                self.0.display()
+            );
+        }
+    }
+}
+
+fn only_name(dir: &Path, output_name: &str) -> Result<String, String> {
+    let output = Command::new("nix")
+        .args(NIX_FLAGS)
+        .args(["eval", "--raw"])
+        .arg(format!("{}#{output_name}", dir.display()))
+        .args([
+            "--apply",
+            r#"a: builtins.concatStringsSep "\n" (builtins.attrNames a)"#,
+        ])
+        .output()
+        .map_err(|e| format!("cannot run nix: {e}"))?;
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(format!("nix eval failed\n{}", stderr.trim()));
+    }
+
+    let names = String::from_utf8_lossy(&output.stdout);
+    match names.lines().collect::<Vec<_>>().as_slice() {
+        [name] => Ok(name.to_string()),
+        found => Err(format!(
+            "expected one entry in {output_name}, found {}",
+            found.len()
+        )),
+    }
+}
+
+fn nix_build(target: &str, stop: &AtomicBool) -> Result<(), String> {
+    execute(
+        Command::new("nix")
+            .args(NIX_FLAGS)
+            .args(["build", "--no-link", target]),
+        stop,
+    )
+}
+
+fn execute(command: &mut Command, stop: &AtomicBool) -> Result<(), String> {
+    if stop.load(Ordering::Relaxed) {
+        return Err("interrupted".to_string());
+    }
+    let program = command.get_program().to_string_lossy().into_owned();
+    let status = command
+        .status()
+        .map_err(|e| format!("cannot run {program}: {e}"))?;
+    if stop.load(Ordering::Relaxed) {
+        return Err("interrupted".to_string());
+    }
+    if !status.success() {
+        return Err(format!("{program} failed ({status})"));
+    }
+    Ok(())
+}
