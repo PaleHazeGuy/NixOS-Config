@@ -8,6 +8,10 @@
 			editor = {
 				neovim.enable = true;
 			};
+
+			tools = {
+				git.enable = true;
+			};
 		};
 	};
 
