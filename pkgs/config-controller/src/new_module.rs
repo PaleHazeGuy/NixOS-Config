@@ -1,3 +1,4 @@
+use crate::package;
 use std::{
     fs,
     io::Write,
@@ -48,8 +49,8 @@ impl Scope {
 }
 
 /// path is "name" for a standalone module, or "group/name"
-pub fn create(config_dir: &Path, scope: Scope, path: &str) -> Result<(), String> {
-    let parts: Vec<&str> = path.split('/').collect();
+pub fn create(config_dir: &Path, scope: Scope, path: &str, check: bool) -> Result<(), String> {
+    let mut parts: Vec<String> = path.split('/').map(String::from).collect();
     if !parts.iter().all(|part| valid_name(part)) {
         return Err(format!("invalid module path '{path}'"));
     }
@@ -57,12 +58,16 @@ pub fn create(config_dir: &Path, scope: Scope, path: &str) -> Result<(), String>
         return Err(format!("no flake.nix in {}", config_dir.display()));
     }
 
-    let name = parts[parts.len() - 1];
+    let last = parts.len() - 1;
+    if check {
+        parts[last] = package::resolve(config_dir, &parts[last])?;
+    }
+    let name = &parts[last];
     let enable = format!("programs.{}.enable", parts.join("."));
     let option = format!("{}.programs.{}", scope.settings(), parts.join("."));
 
     let modules = config_dir.join("modules").join(scope.folder());
-    let dir = modules.join(path);
+    let dir = modules.join(parts.join("/"));
     let file = dir.join("default.nix");
 
     // a module that was moved by hand can still declare this option
@@ -112,8 +117,8 @@ fn find_declaration(dir: &Path, needle: &str) -> Result<Option<PathBuf>, String>
     Ok(None)
 }
 
-fn valid_name(name: &str) -> bool {
-    name.starts_with(|c: char| c.is_ascii_alphabetic())
+pub fn valid_name(name: &str) -> bool {
+    name.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
         && name
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')

@@ -1,4 +1,5 @@
 mod new_module;
+mod package;
 
 use new_module::Scope;
 use std::{env, path::PathBuf, process::exit};
@@ -9,7 +10,8 @@ const USAGE: &str = "usage: nxc <command>
   new user <path>          new Home Manager module
   new system <path>        new NixOS module
 
-<path> is name or group/name";
+<path> is name or group/name
+--no-check  skip the nixpkgs lookup";
 
 fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
@@ -19,8 +21,10 @@ fn main() {
         ["build"] => build("switch"),
         ["build", "--test"] => build("test"),
         ["build", "--debug"] => build("dry-activate"),
-        ["new", "user", path] => new(Scope::User, path),
-        ["new", "system", path] => new(Scope::System, path),
+        ["new", "user", path] => new(Scope::User, path, true),
+        ["new", "user", path, "--no-check"] => new(Scope::User, path, false),
+        ["new", "system", path] => new(Scope::System, path, true),
+        ["new", "system", path, "--no-check"] => new(Scope::System, path, false),
         _ => {
             eprintln!("{USAGE}");
             exit(1);
@@ -28,8 +32,8 @@ fn main() {
     }
 }
 
-fn new(scope: Scope, path: &str) {
-    if let Err(e) = new_module::create(&config_dir(), scope, path) {
+fn new(scope: Scope, path: &str, check: bool) {
+    if let Err(e) = new_module::create(&config_dir(), scope, path, check) {
         eprintln!("error: {e}");
         exit(1);
     }
