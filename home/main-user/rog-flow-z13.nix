@@ -13,6 +13,10 @@
 			tools = {
 				git.enable = true;
 			};
+
+			desktop = {
+				hyprland.enable = true;
+			};
 		};
 	};
 
