@@ -7,6 +7,7 @@
 
 			editor = {
 				neovim.enable = true;
+				vscode-fhs.enable = true;
 			};
 
 			tools = {
