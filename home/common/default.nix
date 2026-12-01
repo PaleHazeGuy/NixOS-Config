@@ -17,6 +17,10 @@
 			explorer = {
 				nautilus.enable = true;
 			};
+
+			terminal = {
+				kitty.enable = true;
+			};
 		};
 	};
 }
