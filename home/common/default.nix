@@ -21,6 +21,10 @@
 			terminal = {
 				kitty.enable = true;
 			};
+
+			tools = {
+				git.enable = true;
+			};
 		};
 	};
 }
