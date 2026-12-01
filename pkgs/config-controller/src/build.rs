@@ -15,7 +15,7 @@ use std::{
     },
 };
 
-const NIX_FLAGS: [&str; 2] = ["--extra-experimental-features", "nix-command flakes"];
+pub const NIX_FLAGS: [&str; 2] = ["--extra-experimental-features", "nix-command flakes"];
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Mode {
@@ -174,7 +174,7 @@ impl Drop for StagedSecrets {
     }
 }
 
-fn only_name(dir: &Path, output_name: &str) -> Result<String, String> {
+pub fn only_name(dir: &Path, output_name: &str) -> Result<String, String> {
     let output = Command::new("nix")
         .args(NIX_FLAGS)
         .args(["eval", "--raw"])
