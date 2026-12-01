@@ -13,6 +13,10 @@
 			browser = {
 				chromium.enable = true;
 			};
+
+			explorer = {
+				nautilus.enable = true;
+			};
 		};
 	};
 }
