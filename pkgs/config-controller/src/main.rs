@@ -7,14 +7,16 @@ mod nix_edit;
 mod package;
 mod prompt;
 
-use build::Mode;
+use build::{Mode, Options};
 use std::{env, path::PathBuf, process::exit};
 
 const USAGE: &str = "usage: nxc <command>
 
+  build                    build, back up ~/.config, then switch NixOS and Home Manager
   build --debug            build everything, apply nothing
   build --test             apply NixOS until the next reboot
-  build <mode> --backup    after a good build, run dotconf backup
+  --backup                 with --debug or --test: also run dotconf backup
+  --yes                    skip the confirmation
   build --nxc              reinstall nxc itself
   dotconf backup|restore   move ~/.config entries aside for Home Manager, or back
   new <path>               create a module, then enable it
@@ -29,16 +31,8 @@ fn main() {
     let dir = config_dir();
 
     let result = match args.as_slice() {
-        ["build", "--debug"] => build::run(&dir, Mode::Debug),
-        ["build", "--test"] => build::run(&dir, Mode::Test),
-        ["build", "--debug", "--backup"] => {
-            build::run(&dir, Mode::Debug).and_then(|()| dotconf::run(&dir, "backup"))
-        }
-        ["build", "--test", "--backup"] => {
-            build::run(&dir, Mode::Test).and_then(|()| dotconf::run(&dir, "backup"))
-        }
         ["build", "--nxc"] => build::update_nxc(&dir),
-        ["build"] => Err("switching isn't supported yet, use --debug or --test".to_string()),
+        ["build", flags @ ..] => build_command(&dir, flags),
         ["dotconf", mode] => dotconf::run(&dir, mode),
         ["enable", path] => enable::run(&dir, path),
         ["new", path] => new_module::run(&dir, path, None, true),
@@ -53,6 +47,35 @@ fn main() {
         eprintln!("error: {e}");
         exit(1);
     }
+}
+
+fn build_command(dir: &std::path::Path, flags: &[&str]) -> Result<(), String> {
+    let mut mode = None;
+    let mut backup = false;
+    let mut yes = false;
+    for flag in flags {
+        let chosen = match *flag {
+            "--debug" => Some(Mode::Debug),
+            "--test" => Some(Mode::Test),
+            "--backup" => {
+                backup = true;
+                None
+            }
+            "--yes" => {
+                yes = true;
+                None
+            }
+            other => return Err(format!("unknown flag {other}")),
+        };
+        if chosen.is_some() {
+            if mode.is_some() {
+                return Err("use only one of --debug and --test".to_string());
+            }
+            mode = chosen;
+        }
+    }
+    let mode = mode.unwrap_or(Mode::Switch);
+    build::run(dir, Options { mode, backup, yes })
 }
 
 fn config_dir() -> PathBuf {

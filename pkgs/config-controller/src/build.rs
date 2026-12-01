@@ -1,4 +1,4 @@
-use crate::git;
+use crate::{dotconf, git};
 use signal_hook::{
     consts::{SIGHUP, SIGINT, SIGQUIT, SIGTERM},
     flag,
@@ -21,9 +21,18 @@ pub const NIX_FLAGS: [&str; 2] = ["--extra-experimental-features", "nix-command 
 pub enum Mode {
     Debug,
     Test,
+    Switch,
 }
 
-pub fn run(config_dir: &Path, mode: Mode) -> Result<(), String> {
+pub struct Options {
+    pub mode: Mode,
+    pub backup: bool,
+    pub yes: bool,
+}
+
+pub fn run(config_dir: &Path, options: Options) -> Result<(), String> {
+    let mode = options.mode;
+    let applies = mode != Mode::Debug;
     let dir = config_dir
         .canonicalize()
         .map_err(|e| format!("{}: {e}", config_dir.display()))?;
@@ -32,29 +41,32 @@ pub fn run(config_dir: &Path, mode: Mode) -> Result<(), String> {
     }
     check_untracked(&dir)?;
 
-    if mode == Mode::Test {
+    if applies {
         // without them the template user would replace yours
         if !dir.join("secrets/default.nix").is_file() {
             return Err("secrets/default.nix is missing".to_string());
         }
-        confirm()?;
+        if !options.yes {
+            confirm(mode)?;
+        }
     }
 
-    // catch signals so Ctrl+C stops the current command but we still clean up
+    // ctrl+c stops the child but cleanup still runs
     let stop = Arc::new(AtomicBool::new(false));
     for signal in [SIGINT, SIGTERM, SIGHUP, SIGQUIT] {
         flag::register(signal, Arc::clone(&stop)).map_err(|e| e.to_string())?;
     }
 
-    let _secrets = match mode {
-        Mode::Test => Some(StagedSecrets::add(dir.clone())?),
-        Mode::Debug => None,
+    let _secrets = if applies {
+        Some(StagedSecrets::add(dir.clone())?)
+    } else {
+        None
     };
 
     let host = only_name(&dir, "nixosConfigurations")?;
     let home = only_name(&dir, "homeConfigurations")?;
 
-    if mode == Mode::Test {
+    if applies {
         let me = env::var("USER").map_err(|_| "USER is not set".to_string())?;
         if home.split('@').next() != Some(me.as_str()) {
             return Err(format!(
@@ -77,23 +89,70 @@ pub fn run(config_dir: &Path, mode: Mode) -> Result<(), String> {
         &stop,
     )?;
 
-    if mode == Mode::Debug {
-        println!("build ok, nothing applied");
-        return Ok(());
-    }
+    match mode {
+        Mode::Debug => {
+            println!("build ok, nothing applied");
+            if options.backup {
+                dotconf::run(&dir, "backup")?;
+            }
+        }
+        Mode::Test => {
+            println!("==> nixos-rebuild test");
+            nixos_rebuild("test", &dir_text.to_string(), &host, &stop)?;
+            if options.backup {
+                dotconf::run(&dir, "backup")?;
+            }
+            println!("done, reboot to go back (Home Manager was built but not applied)");
+        }
+        Mode::Switch => {
+            println!("==> backup ~/.config");
+            dotconf::run(&dir, "backup")?;
 
-    println!("==> nixos-rebuild test");
-    execute(
-        Command::new("sudo")
-            .args(["nixos-rebuild", "test", "--flake"])
-            .arg(format!("{dir_text}#{host}")),
-        &stop,
-    )?;
-    println!("done, reboot to go back (Home Manager was built but not applied)");
+            println!("==> nixos-rebuild switch");
+            nixos_rebuild("switch", &dir_text.to_string(), &host, &stop)?;
+
+            println!("==> activate Home Manager");
+            let package = home_package(&dir, &home)?;
+            execute(&mut Command::new(package.join("activate")), &stop)?;
+            println!("done");
+        }
+    }
     Ok(())
 }
 
-/// reinstalls nxc from the config's current source
+fn nixos_rebuild(action: &str, dir: &str, host: &str, stop: &AtomicBool) -> Result<(), String> {
+    execute(
+        Command::new("sudo")
+            .args(["nixos-rebuild", action, "--flake"])
+            .arg(format!("{dir}#{host}")),
+        stop,
+    )
+}
+
+/// already built, so this only looks up the path
+fn home_package(dir: &Path, home: &str) -> Result<PathBuf, String> {
+    let output = Command::new("nix")
+        .args(NIX_FLAGS)
+        .args(["build", "--no-link", "--print-out-paths"])
+        .arg(format!(
+            "{}#homeConfigurations.\"{home}\".activationPackage",
+            dir.display()
+        ))
+        .output()
+        .map_err(|e| format!("cannot run nix: {e}"))?;
+    if !output.status.success() {
+        return Err(format!(
+            "nix build failed\n{}",
+            String::from_utf8_lossy(&output.stderr).trim()
+        ));
+    }
+    let path = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    if path.is_empty() {
+        return Err("nix build gave no path".to_string());
+    }
+    Ok(PathBuf::from(path))
+}
+
 pub fn update_nxc(config_dir: &Path) -> Result<(), String> {
     let dir = config_dir
         .canonicalize()
@@ -105,8 +164,12 @@ pub fn update_nxc(config_dir: &Path) -> Result<(), String> {
     )
 }
 
-fn confirm() -> Result<(), String> {
-    println!("This replaces the running system until you reboot.");
+fn confirm(mode: Mode) -> Result<(), String> {
+    if mode == Mode::Switch {
+        println!("This replaces the running system and your Home Manager setup for good.");
+    } else {
+        println!("This replaces the running system until you reboot.");
+    }
     println!("Anything missing from this config, like the desktop, stops now. Save your work.");
     print!("type yes to continue: ");
     io::stdout().flush().map_err(|e| e.to_string())?;
