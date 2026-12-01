@@ -7,4 +7,12 @@
 		overlays = builtins.attrValues outputs.overlays;
 		config.allowUnfree = true;
 	};
+
+	userSettings = {
+		programs = {
+			browser = {
+				chromium.enable = true;
+			};
+		};
+	};
 }
