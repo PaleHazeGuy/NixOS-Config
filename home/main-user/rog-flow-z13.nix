@@ -17,7 +17,23 @@
 			};
 
 			desktop = {
-				hyprland.enable = true;
+				hyprland = {
+					enable = true;
+					kbLayout = "us,th";
+					kbOptions = "grp:win_space_toggle";
+					gaps = {
+						inner = 4;
+						outer = 8;
+					};
+					monitors = [
+						{
+							output = "";
+							mode = "preferred";
+							position = "auto";
+							scale = "auto";
+						}
+					];
+				};
 			};
 		};
 	};
