@@ -1,5 +1,11 @@
 {
 	userSettings = {
+		defaultApps = {
+			terminal = "kitty";
+			explorer = "nautilus";
+			browser = "chromium";
+		};
+
 		programs = {
 			development = {
 				rust.enable = true;
