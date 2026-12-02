@@ -1,5 +1,7 @@
 {
 	userSettings = {
+		customization.theme.name = "dark";
+
 		defaultApps = {
 			terminal = "kitty";
 			explorer = "nautilus";
