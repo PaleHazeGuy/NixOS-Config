@@ -3,6 +3,7 @@
 let
 	cfg = config.userSettings.programs.desktop.hyprland;
 	apps = config.userSettings.defaultApps;
+	theme = config.userSettings.customization.theme;
 
 	moduleNames = lib.mapAttrsToList (name: _: lib.removeSuffix ".lua" name) (builtins.readDir ./config/modules);
 in
@@ -18,6 +19,11 @@ in
 		kbOptions = lib.mkOption {
 			type = lib.types.str;
 			default = "";
+		};
+
+		autostart = lib.mkOption {
+			type = lib.types.listOf lib.types.str;
+			default = [ ];
 		};
 
 		gaps = {
@@ -64,9 +70,25 @@ in
 				inherit (cfg) monitors;
 				kb_layout = cfg.kbLayout;
 				kb_options = cfg.kbOptions;
+				inherit (cfg) autostart;
+				colors = lib.mapAttrs (_: helpers.toRgba) theme.colors;
 				gaps_in = cfg.gaps.inner;
 				gaps_out = cfg.gaps.outer;
 			}}\n";
+		};
+
+		services.hyprpaper = lib.mkIf (theme.wallpaper != null) {
+			enable = true;
+			settings = {
+				splash = false;
+				wallpaper = [
+					{
+						monitor = "";
+						path = toString theme.wallpaper;
+						fit_mode = "cover";
+					}
+				];
+			};
 		};
 
 		home.packages = [ pkgs.brightnessctl ];

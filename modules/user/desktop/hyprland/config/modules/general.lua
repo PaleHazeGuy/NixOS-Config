@@ -6,6 +6,10 @@ hl.config({
 		gaps_out = s.gaps_out,
 		border_size = 2,
 		layout = "dwindle",
+		col = {
+			active_border = s.colors.primary,
+			inactive_border = s.colors.outline,
+		},
 	},
 	decoration = {
 		rounding = 8,
