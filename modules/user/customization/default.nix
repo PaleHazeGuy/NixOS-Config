@@ -4,6 +4,7 @@ let
 	cfg = config.userSettings.customization.theme;
 
 	dir = ./themes + "/${cfg.name}";
+	theme = import (dir + "/theme.nix");
 	wallpaper = lib.findFirst (f: lib.hasPrefix "wallpaper." f) null
 		(builtins.attrNames (builtins.readDir dir));
 in
@@ -14,14 +15,12 @@ in
 			default = "dark";
 		};
 
-		overrides = lib.mkOption {
-			type = lib.types.attrsOf lib.types.str;
-			default = { };
+		opacity = lib.mkOption {
+			type = lib.types.float;
 		};
 
 		colors = lib.mkOption {
 			type = lib.types.attrsOf lib.types.str;
-			readOnly = true;
 		};
 
 		wallpaper = lib.mkOption {
@@ -31,7 +30,8 @@ in
 	};
 
 	config.userSettings.customization.theme = {
-		colors = import (dir + "/colors.nix") // cfg.overrides;
+		opacity = lib.mkDefault theme.opacity;
+		colors = lib.mapAttrs (_: lib.mkDefault) theme.colors;
 		wallpaper = if wallpaper == null then null else dir + "/${wallpaper}";
 	};
 }

@@ -2,6 +2,7 @@
 
 let
 	cfg = config.userSettings.programs.terminal.kitty;
+	theme = config.userSettings.customization.theme;
 in
 {
 	options.userSettings.programs.terminal.kitty.enable = lib.mkEnableOption "kitty";
@@ -9,7 +10,7 @@ in
 	config = lib.mkIf cfg.enable {
 		programs.kitty = {
 			enable = true;
-			extraConfig = helpers.toKitty config.userSettings.customization.theme.colors;
+			extraConfig = helpers.toKitty theme.colors + "background_opacity ${toString theme.opacity}\n";
 		};
 	};
 }
