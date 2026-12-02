@@ -5,6 +5,9 @@ let
 	apps = config.userSettings.defaultApps;
 	theme = config.userSettings.customization.theme;
 
+	awww = lib.getExe' pkgs.awww;
+	wallpaperCmd = "sh -c '${awww "awww-daemon"} & until ${awww "awww"} query >/dev/null 2>&1; do sleep 0.2; done; ${awww "awww"} img ${theme.wallpaper}'";
+
 	moduleNames = lib.mapAttrsToList (name: _: lib.removeSuffix ".lua" name) (builtins.readDir ./config/modules);
 in
 {
@@ -70,25 +73,11 @@ in
 				inherit (cfg) monitors;
 				kb_layout = cfg.kbLayout;
 				kb_options = cfg.kbOptions;
-				inherit (cfg) autostart;
+				autostart = lib.optional (theme.wallpaper != null) wallpaperCmd ++ cfg.autostart;
 				colors = lib.mapAttrs (_: helpers.toRgba) theme.colors;
 				gaps_in = cfg.gaps.inner;
 				gaps_out = cfg.gaps.outer;
 			}}\n";
-		};
-
-		services.hyprpaper = lib.mkIf (theme.wallpaper != null) {
-			enable = true;
-			settings = {
-				splash = false;
-				wallpaper = [
-					{
-						monitor = "";
-						path = toString theme.wallpaper;
-						fit_mode = "cover";
-					}
-				];
-			};
 		};
 
 		home.packages = [ pkgs.brightnessctl ];
