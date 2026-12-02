@@ -70,6 +70,7 @@ in
 		} // {
 			".config/hypr/modules/settings.lua".text = "return ${helpers.toLua {
 				inherit (apps) terminal explorer;
+				screenshot = lib.getExe pkgs.hyprshot;
 				inherit (cfg) monitors;
 				kb_layout = cfg.kbLayout;
 				kb_options = cfg.kbOptions;

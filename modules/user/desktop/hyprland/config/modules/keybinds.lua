@@ -9,6 +9,10 @@ hl.bind(mod .. " + V", hl.dsp.window.float({ action = "toggle" }))
 hl.bind(mod .. " + F", hl.dsp.window.fullscreen())
 hl.bind(mod .. " + SHIFT + M", hl.dsp.exit())
 
+hl.bind(mod .. " + SHIFT + S", hl.dsp.exec_cmd(s.screenshot .. " -z -m region"))
+hl.bind(mod .. " + Print", hl.dsp.exec_cmd(s.screenshot .. " -m output -m active"))
+hl.bind(mod .. " + CTRL + Print", hl.dsp.exec_cmd(s.screenshot .. " -z -m window"))
+
 for _, direction in ipairs({ "left", "right", "up", "down" }) do
 	hl.bind(mod .. " + " .. direction, hl.dsp.focus({ direction = direction }))
 end
