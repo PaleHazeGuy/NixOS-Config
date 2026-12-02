@@ -6,7 +6,7 @@ let
 	theme = config.userSettings.customization.theme;
 
 	awww = lib.getExe' pkgs.awww;
-	wallpaperCmd = "sh -c '${awww "awww-daemon"} & until ${awww "awww"} query >/dev/null 2>&1; do sleep 0.2; done; ${awww "awww"} img --transition-type none ${theme.wallpaper}'";
+	wallpaperCmd = "sh -c '${awww "awww"} query >/dev/null 2>&1 || ${awww "awww-daemon"} & until ${awww "awww"} query >/dev/null 2>&1; do sleep 0.2; done; ${awww "awww"} img --transition-type none ${theme.wallpaper}'";
 
 	moduleNames = lib.mapAttrsToList (name: _: lib.removeSuffix ".lua" name) (builtins.readDir ./config/modules);
 in
@@ -68,17 +68,17 @@ in
 			dir = ./config/modules;
 			prefix = ".config/hypr/modules";
 		} // {
-			".config/hypr/modules/settings.lua".text = "return ${helpers.toLua {
+			".config/hypr/modules/settings.lua".text = "return ${helpers.toLua ({
 				inherit (apps) terminal explorer;
 				screenshot = lib.getExe pkgs.hyprshot;
 				inherit (cfg) monitors;
 				kb_layout = cfg.kbLayout;
 				kb_options = cfg.kbOptions;
-				autostart = lib.optional (theme.wallpaper != null) wallpaperCmd ++ cfg.autostart;
+				inherit (cfg) autostart;
 				colors = lib.mapAttrs (_: helpers.toRgba) theme.colors;
 				gaps_in = cfg.gaps.inner;
 				gaps_out = cfg.gaps.outer;
-			}}\n";
+			} // lib.optionalAttrs (theme.wallpaper != null) { wallpaper = wallpaperCmd; })}\n";
 		};
 
 		home.packages = [ pkgs.brightnessctl ];
