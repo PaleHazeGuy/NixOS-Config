@@ -34,6 +34,7 @@
 						}
 					];
 				};
+				quickshell.enable = true;
 			};
 		};
 	};
