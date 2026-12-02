@@ -36,7 +36,10 @@
 						}
 					];
 				};
-				quickshell.enable = true;
+				quickshell = {
+					enable = true;
+					bar.scale = 1.2;
+				};
 			};
 
 			tools = {
