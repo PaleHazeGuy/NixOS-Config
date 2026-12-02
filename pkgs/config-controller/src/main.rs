@@ -14,8 +14,8 @@ const USAGE: &str = "usage: nxc <command>
 
   build                    build, back up ~/.config, then switch NixOS and Home Manager
   build --debug            build everything, apply nothing
-  build --test             apply NixOS until the next reboot
-  --backup                 with --debug or --test: also run dotconf backup
+  build --test             apply NixOS and mount the Home Manager ~/.config until the next reboot
+  --backup                 with --debug: also run dotconf backup
   --yes                    skip the confirmation
   build --nxc              reinstall nxc itself
   dotconf backup|restore   move ~/.config entries aside for Home Manager, or back

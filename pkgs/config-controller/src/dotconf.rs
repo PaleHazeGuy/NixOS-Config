@@ -8,7 +8,6 @@ use std::{
 
 const SUFFIX: &str = ".beforeflake";
 
-/// moves existing ~/.config entries aside so Home Manager can link over them
 pub fn run(config_dir: &Path, mode: &str) -> Result<(), String> {
     let config = PathBuf::from(env::var_os("HOME").ok_or("HOME is not set")?).join(".config");
     match mode {
@@ -62,7 +61,6 @@ fn restore(config: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// top level ~/.config names that the Home Manager config writes
 fn managed(config_dir: &Path) -> Result<BTreeSet<String>, String> {
     let home = only_name(config_dir, "homeConfigurations")?;
     let output = Command::new("nix")

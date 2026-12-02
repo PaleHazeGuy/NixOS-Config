@@ -4,7 +4,7 @@ use signal_hook::{
     flag,
 };
 use std::{
-    env,
+    env, fs,
     io::{self, Write},
     os::unix::process::CommandExt,
     path::{Path, PathBuf},
@@ -33,6 +33,9 @@ pub struct Options {
 pub fn run(config_dir: &Path, options: Options) -> Result<(), String> {
     let mode = options.mode;
     let applies = mode != Mode::Debug;
+    if mode == Mode::Test && options.backup {
+        return Err("--test mounts over ~/.config, it doesn't need --backup".to_string());
+    }
     let dir = config_dir
         .canonicalize()
         .map_err(|e| format!("{}: {e}", config_dir.display()))?;
@@ -99,10 +102,10 @@ pub fn run(config_dir: &Path, options: Options) -> Result<(), String> {
         Mode::Test => {
             println!("==> nixos-rebuild test");
             nixos_rebuild("test", &dir_text.to_string(), &host, &stop)?;
-            if options.backup {
-                dotconf::run(&dir, "backup")?;
-            }
-            println!("done, reboot to go back (Home Manager was built but not applied)");
+
+            println!("==> mount ~/.config");
+            mount_config(&home_package(&dir, &home)?, &stop)?;
+            println!("done, reboot to go back, log in again to load the new config");
         }
         Mode::Switch => {
             println!("==> backup ~/.config");
@@ -127,6 +130,45 @@ fn nixos_rebuild(action: &str, dir: &str, host: &str, stop: &AtomicBool) -> Resu
             .arg(format!("{dir}#{host}")),
         stop,
     )
+}
+
+// a bind mount goes away on reboot, the real folders stay underneath
+fn mount_config(package: &Path, stop: &AtomicBool) -> Result<(), String> {
+    let config = PathBuf::from(env::var_os("HOME").ok_or("HOME is not set")?).join(".config");
+    let built = package
+        .join("home-files/.config")
+        .canonicalize()
+        .map_err(|e| format!("no .config in the Home Manager build: {e}"))?;
+
+    let entries = fs::read_dir(&built).map_err(|e| format!("{}: {e}", built.display()))?;
+    for entry in entries.flatten() {
+        let Ok(source) = entry.path().canonicalize() else {
+            continue;
+        };
+        if !source.is_dir() {
+            continue;
+        }
+        let target = config.join(entry.file_name());
+        fs::create_dir_all(&target).map_err(|e| format!("{}: {e}", target.display()))?;
+
+        let mounted = Command::new("mountpoint")
+            .arg("-q")
+            .arg(&target)
+            .status()
+            .is_ok_and(|s| s.success());
+        if mounted {
+            execute(Command::new("sudo").arg("umount").arg(&target), stop)?;
+        }
+        execute(
+            Command::new("sudo")
+                .args(["mount", "--bind"])
+                .arg(&source)
+                .arg(&target),
+            stop,
+        )?;
+        println!("mounted {}", entry.file_name().to_string_lossy());
+    }
+    Ok(())
 }
 
 /// already built, so this only looks up the path
