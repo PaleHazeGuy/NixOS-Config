@@ -5,7 +5,7 @@
 	text = "#20243d";
 	textDim = "#73778f";
 	primary = "#6078ee";
-	onPrimary = "#ffffff";
+	primaryText = "#ffffff";
 	secondary = "#5269df";
 	error = "#ba1a1a";
 	outline = "#8a8da4";

@@ -35,7 +35,7 @@ Scope {
 						Text {
 							anchors.centerIn: parent
 							text: parent.modelData.id
-							color: parent.modelData.focused ? colors.onPrimary : colors.text
+							color: parent.modelData.focused ? colors.primaryText : colors.text
 						}
 
 						MouseArea {

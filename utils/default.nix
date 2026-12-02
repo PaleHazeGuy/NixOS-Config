@@ -33,7 +33,7 @@ rec {
 		"background ${c.background}"
 		"cursor ${c.text}"
 		"cursor_text_color ${c.background}"
-		"selection_foreground ${c.onPrimary}"
+		"selection_foreground ${c.primaryText}"
 		"selection_background ${c.primary}"
 		"url_color ${c.secondary}"
 		"active_border_color ${c.primary}"
