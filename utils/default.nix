@@ -18,6 +18,28 @@ rec {
 			else throw "toLua: unsupported ${builtins.typeOf value}";
 	in go "";
 
+	toRgba = hex: "rgba(${lib.removePrefix "#" hex}ff)";
+
+	toQml = colors:
+		"import QtQuick\n\nQtObject {\n"
+		+ lib.concatStrings (lib.mapAttrsToList (name: hex: "\treadonly property color ${name}: \"${hex}\"\n") colors)
+		+ "}\n";
+
+	toKitty = c: let
+		ansi = [ c.surfaceHigh c.red c.green c.yellow c.blue c.magenta c.cyan c.textDim ];
+		colorLines = lib.imap0 (i: hex: "color${toString i} ${hex}\ncolor${toString (i + 8)} ${hex}") ansi;
+	in lib.concatStringsSep "\n" ([
+		"foreground ${c.text}"
+		"background ${c.background}"
+		"cursor ${c.text}"
+		"cursor_text_color ${c.background}"
+		"selection_foreground ${c.onPrimary}"
+		"selection_background ${c.primary}"
+		"url_color ${c.secondary}"
+		"active_border_color ${c.primary}"
+		"inactive_border_color ${c.outline}"
+	] ++ colorLines) + "\n";
+
 	mkDotfiles = { dir, prefix }:
 		lib.mapAttrs' (name: _: lib.nameValuePair "${prefix}/${name}" { source = dir + "/${name}"; })
 			(builtins.readDir dir);
