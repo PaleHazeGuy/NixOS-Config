@@ -15,6 +15,7 @@ const USAGE: &str = "usage: nxc <command>
   build                    build, back up ~/.config, then switch NixOS and Home Manager
   build --debug            build everything, apply nothing
   build --test             apply NixOS and mount the Home Manager ~/.config until the next reboot
+  build --live             only mount the Home Manager ~/.config, reload hyprland and quickshell
   --backup                 with --debug: also run dotconf backup
   --yes                    skip the confirmation
   build --nxc              reinstall nxc itself
@@ -57,6 +58,7 @@ fn build_command(dir: &std::path::Path, flags: &[&str]) -> Result<(), String> {
         let chosen = match *flag {
             "--debug" => Some(Mode::Debug),
             "--test" => Some(Mode::Test),
+            "--live" => Some(Mode::Live),
             "--backup" => {
                 backup = true;
                 None
@@ -69,7 +71,7 @@ fn build_command(dir: &std::path::Path, flags: &[&str]) -> Result<(), String> {
         };
         if chosen.is_some() {
             if mode.is_some() {
-                return Err("use only one of --debug and --test".to_string());
+                return Err("use only one of --debug, --test and --live".to_string());
             }
             mode = chosen;
         }

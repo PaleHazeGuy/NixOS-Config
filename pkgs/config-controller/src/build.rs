@@ -21,6 +21,7 @@ pub const NIX_FLAGS: [&str; 2] = ["--extra-experimental-features", "nix-command 
 pub enum Mode {
     Debug,
     Test,
+    Live,
     Switch,
 }
 
@@ -33,8 +34,8 @@ pub struct Options {
 pub fn run(config_dir: &Path, options: Options) -> Result<(), String> {
     let mode = options.mode;
     let applies = mode != Mode::Debug;
-    if mode == Mode::Test && options.backup {
-        return Err("--test mounts over ~/.config, it doesn't need --backup".to_string());
+    if matches!(mode, Mode::Test | Mode::Live) && options.backup {
+        return Err("--test and --live mount over ~/.config, they don't need --backup".to_string());
     }
     let dir = config_dir
         .canonicalize()
@@ -49,8 +50,8 @@ pub fn run(config_dir: &Path, options: Options) -> Result<(), String> {
         if !dir.join("secrets/default.nix").is_file() {
             return Err("secrets/default.nix is missing".to_string());
         }
-        if !options.yes {
-            confirm(mode)?;
+        if !options.yes && mode == Mode::Switch {
+            confirm()?;
         }
     }
 
@@ -80,11 +81,13 @@ pub fn run(config_dir: &Path, options: Options) -> Result<(), String> {
 
     let dir_text = dir.display();
 
-    println!("==> build NixOS ({host})");
-    nix_build(
-        &format!("{dir_text}#nixosConfigurations.{host}.config.system.build.toplevel"),
-        &stop,
-    )?;
+    if mode != Mode::Live {
+        println!("==> build NixOS ({host})");
+        nix_build(
+            &format!("{dir_text}#nixosConfigurations.{host}.config.system.build.toplevel"),
+            &stop,
+        )?;
+    }
 
     println!("==> build Home Manager ({home})");
     nix_build(
@@ -104,8 +107,13 @@ pub fn run(config_dir: &Path, options: Options) -> Result<(), String> {
             nixos_rebuild("test", &dir_text.to_string(), &host, &stop)?;
 
             println!("==> mount ~/.config");
-            mount_config(&home_package(&dir, &home)?, &stop)?;
-            println!("done, reboot to go back, log in again to load the new config");
+            mount_live(&home_package(&dir, &home)?, &stop)?;
+            println!("done, reboot to go back, log in again for startup changes");
+        }
+        Mode::Live => {
+            println!("==> mount ~/.config");
+            mount_live(&home_package(&dir, &home)?, &stop)?;
+            println!("done, hyprland reloaded, reboot or umount to go back");
         }
         Mode::Switch => {
             println!("==> backup ~/.config");
@@ -132,7 +140,35 @@ fn nixos_rebuild(action: &str, dir: &str, host: &str, stop: &AtomicBool) -> Resu
     )
 }
 
-// a bind mount goes away on reboot, the real folders stay underneath
+/// Mounts the new config, reloads Hyprland and restarts the bar.
+fn mount_live(package: &Path, stop: &AtomicBool) -> Result<(), String> {
+    // The process is called .quickshell-wrapped, so pkill -x can't match it.
+    let bar = Command::new("pkill")
+        .args(["-f", "^[^ ]*/bin/quickshell( |$)"])
+        .status()
+        .is_ok_and(|s| s.success());
+    if bar {
+        std::thread::sleep(std::time::Duration::from_millis(500));
+    }
+
+    let mounted = mount_config(package, stop);
+
+    let _ = Command::new("hyprctl").arg("reload").status();
+    // Restart the bar even if the mount failed, so it isn't left dead.
+    if bar {
+        let _ = Command::new("setsid")
+            .arg("-f")
+            .arg(package.join("home-path/bin/quickshell"))
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status();
+    }
+    mounted
+}
+
+/// Bind mounts the Home Manager `~/.config` folders over the real ones.
+/// A reboot drops the mounts and the real folders are untouched.
 fn mount_config(package: &Path, stop: &AtomicBool) -> Result<(), String> {
     let config = PathBuf::from(env::var_os("HOME").ok_or("HOME is not set")?).join(".config");
     let built = package
@@ -157,7 +193,10 @@ fn mount_config(package: &Path, stop: &AtomicBool) -> Result<(), String> {
             .status()
             .is_ok_and(|s| s.success());
         if mounted {
-            execute(Command::new("sudo").arg("umount").arg(&target), stop)?;
+            execute(
+                Command::new("sudo").args(["umount", "-l"]).arg(&target),
+                stop,
+            )?;
         }
         execute(
             Command::new("sudo")
@@ -171,7 +210,7 @@ fn mount_config(package: &Path, stop: &AtomicBool) -> Result<(), String> {
     Ok(())
 }
 
-/// already built, so this only looks up the path
+/// Returns the path of the built Home Manager package.
 fn home_package(dir: &Path, home: &str) -> Result<PathBuf, String> {
     let output = Command::new("nix")
         .args(NIX_FLAGS)
@@ -206,21 +245,17 @@ pub fn update_nxc(config_dir: &Path) -> Result<(), String> {
     )
 }
 
-fn confirm(mode: Mode) -> Result<(), String> {
-    if mode == Mode::Switch {
-        println!("This replaces the running system and your Home Manager setup for good.");
-    } else {
-        println!("This replaces the running system until you reboot.");
-    }
-    println!("Anything missing from this config, like the desktop, stops now. Save your work.");
-    print!("type yes to continue: ");
+fn confirm() -> Result<(), String> {
+    println!("This replaces the running system and your Home Manager setup for good.");
+    println!("Anything missing from this config, like the desktop, stops now.");
+    print!("continue? [y/N] ");
     io::stdout().flush().map_err(|e| e.to_string())?;
 
     let mut answer = String::new();
     io::stdin()
         .read_line(&mut answer)
         .map_err(|e| e.to_string())?;
-    if answer.trim() != "yes" {
+    if !matches!(answer.trim(), "y" | "Y" | "yes") {
         return Err("cancelled".to_string());
     }
     Ok(())

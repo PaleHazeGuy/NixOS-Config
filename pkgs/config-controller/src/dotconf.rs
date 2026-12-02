@@ -8,6 +8,7 @@ use std::{
 
 const SUFFIX: &str = ".beforeflake";
 
+/// Moves existing `~/.config` entries aside so Home Manager can link over them.
 pub fn run(config_dir: &Path, mode: &str) -> Result<(), String> {
     let config = PathBuf::from(env::var_os("HOME").ok_or("HOME is not set")?).join(".config");
     match mode {
@@ -61,6 +62,7 @@ fn restore(config: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// Returns the top-level `~/.config` names that the Home Manager config writes.
 fn managed(config_dir: &Path) -> Result<BTreeSet<String>, String> {
     let home = only_name(config_dir, "homeConfigurations")?;
     let output = Command::new("nix")
@@ -88,7 +90,7 @@ fn managed(config_dir: &Path) -> Result<BTreeSet<String>, String> {
         .collect())
 }
 
-/// keys are either `.config/x` or absolute, like `/home/name/.config/x`
+/// Strips the `.config/` prefix from a key, which is relative or absolute.
 fn config_relative(path: &str) -> Option<&str> {
     let start = if path.starts_with(".config/") {
         0
@@ -98,7 +100,7 @@ fn config_relative(path: &str) -> Option<&str> {
     Some(&path[start + ".config/".len()..])
 }
 
-/// the output is a flat JSON list of strings, so no JSON crate is needed
+/// Parses a flat JSON list of strings, so no JSON crate is needed.
 fn parse_names(json: &str) -> Option<Vec<String>> {
     let inner = json.trim().strip_prefix('[')?.strip_suffix(']')?;
     if inner.trim().is_empty() {
