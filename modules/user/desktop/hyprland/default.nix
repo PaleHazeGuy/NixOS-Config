@@ -6,7 +6,7 @@ let
 	theme = config.userSettings.customization.theme;
 
 	awww = lib.getExe' pkgs.awww;
-	wallpaperCmd = "sh -c '${awww "awww-daemon"} & until ${awww "awww"} query >/dev/null 2>&1; do sleep 0.2; done; ${awww "awww"} img ${theme.wallpaper}'";
+	wallpaperCmd = "sh -c '${awww "awww-daemon"} & until ${awww "awww"} query >/dev/null 2>&1; do sleep 0.2; done; ${awww "awww"} img --transition-type none ${theme.wallpaper}'";
 
 	moduleNames = lib.mapAttrsToList (name: _: lib.removeSuffix ".lua" name) (builtins.readDir ./config/modules);
 in
