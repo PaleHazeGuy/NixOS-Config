@@ -23,4 +23,10 @@
 		description = secrets.main-user.User.Description;
 		extraGroups = [ "networkmanager" "wheel" ];
 	};
+
+	systemSettings = {
+		programs = {
+			zsh.enable = true;
+		};
+	};
 }
