@@ -36,6 +36,10 @@
 				};
 				quickshell.enable = true;
 			};
+
+			tools = {
+				claude-code.enable = true;
+			};
 		};
 	};
 
