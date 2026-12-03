@@ -3,7 +3,12 @@
 let
 	cfg = config.userSettings.programs.desktop.quickshell;
 	gap = config.userSettings.programs.desktop.hyprland.gaps.outer;
-	opacity = config.userSettings.customization.theme.opacity;
+	theme = config.userSettings.customization.theme;
+	opacity = theme.opacity;
+
+	colors = "import QtQuick\n\nQtObject {\n"
+		+ lib.concatStrings (lib.mapAttrsToList (name: hex: "\treadonly property color ${name}: \"${hex}\"\n") theme.colors)
+		+ "}\n";
 
 	quickshell = pkgs.symlinkJoin {
 		name = "quickshell-scaled";
@@ -34,7 +39,7 @@ in
 			dir = ./config;
 			prefix = "quickshell";
 		} // {
-			"quickshell/Colors.qml".text = helpers.toQml config.userSettings.customization.theme.colors;
+			"quickshell/Colors.qml".text = colors;
 			"quickshell/Assets.qml".text = ''
 				import QtQuick
 

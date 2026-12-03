@@ -4,6 +4,7 @@ let
 	cfg = config.userSettings.programs.desktop.hyprland;
 	apps = config.userSettings.defaultApps;
 	theme = config.userSettings.customization.theme;
+	toRgba = hex: "rgba(${lib.removePrefix "#" hex}ff)";
 
 	awww = lib.getExe' pkgs.awww;
 	wallpaperCmd = "sh -c '${awww "awww"} query >/dev/null 2>&1 || ${awww "awww-daemon"} & until ${awww "awww"} query >/dev/null 2>&1; do sleep 0.2; done; ${awww "awww"} img --transition-type none ${theme.wallpaper}'";
@@ -75,7 +76,7 @@ in
 				kb_layout = cfg.kbLayout;
 				kb_options = cfg.kbOptions;
 				inherit (cfg) autostart;
-				colors = lib.mapAttrs (_: helpers.toRgba) theme.colors;
+				colors = lib.mapAttrs (_: toRgba) theme.colors;
 				gaps_in = cfg.gaps.inner;
 				gaps_out = cfg.gaps.outer;
 			} // lib.optionalAttrs (theme.wallpaper != null) { wallpaper = wallpaperCmd; })}\n";
