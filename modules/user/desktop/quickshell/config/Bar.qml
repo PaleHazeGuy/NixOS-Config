@@ -158,6 +158,7 @@ Scope {
 					spacing: 12
 
 					Text {
+						font.family: assets.font
 						text: Qt.formatDateTime(clock.date, "ddd d MMM  h:mm AP")
 						color: colors.text
 						font.pixelSize: 13
@@ -170,6 +171,7 @@ Scope {
 						readonly property string app: focused ? focused.appId.split(".").pop() : ""
 
 						visible: app !== ""
+						font.family: assets.font
 						text: app.charAt(0).toUpperCase() + app.slice(1)
 						color: colors.textDim
 						font.pixelSize: 13
@@ -245,6 +247,7 @@ Scope {
 							}
 						}
 						Text {
+							font.family: assets.font
 							text: Math.round(battery.percentage * 100) + "%"
 							color: colors.text
 							font.pixelSize: 13

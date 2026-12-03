@@ -47,6 +47,7 @@ in
 					readonly property int gap: ${toString gap}
 					readonly property real fillet: gap * 1.5
 					readonly property real opacity: ${toString opacity}
+					readonly property string font: "${theme.font.name}"
 					readonly property url logo: "file://${pkgs.nixos-icons}/share/icons/hicolor/scalable/apps/nix-snowflake-white.svg"
 				}
 			'';

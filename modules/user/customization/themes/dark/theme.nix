@@ -1,6 +1,11 @@
 {
 	opacity = 0.8;
 
+	font = {
+		name = "Noto Sans Mono";
+		package = "noto-fonts";
+	};
+
 	colors = {
 		background = "#0f1417";
 		surface = "#1a2024";

@@ -1,4 +1,4 @@
-{ config, lib, ... }:
+{ config, lib, pkgs, ... }:
 
 let
 	cfg = config.userSettings.customization.theme;
@@ -19,6 +19,15 @@ in
 			type = lib.types.float;
 		};
 
+		font = {
+			name = lib.mkOption {
+				type = lib.types.str;
+			};
+			package = lib.mkOption {
+				type = lib.types.str;
+			};
+		};
+
 		colors = lib.mkOption {
 			type = lib.types.attrsOf lib.types.str;
 		};
@@ -29,8 +38,16 @@ in
 		};
 	};
 
+	config.home.packages = [
+		(lib.attrByPath (lib.splitString "." cfg.font.package) (throw "no package ${cfg.font.package} in nixpkgs") pkgs)
+	];
+
+	config.fonts.fontconfig.enable = true;
+
 	config.userSettings.customization.theme = {
 		opacity = lib.mkDefault theme.opacity;
+		font.name = lib.mkDefault theme.font.name;
+		font.package = lib.mkDefault theme.font.package;
 		colors = lib.mapAttrs (_: lib.mkDefault) theme.colors;
 		wallpaper = if wallpaper == null then null else dir + "/${wallpaper}";
 	};
