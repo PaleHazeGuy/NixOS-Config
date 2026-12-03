@@ -16,6 +16,8 @@ in
 			gcc
 		];
 
+		home.sessionPath = [ "$HOME/.cargo/bin" ];
+
 		home.sessionVariables.RUST_SRC_PATH = "${pkgs.rustPlatform.rustLibSrc}";
 	};
 }
