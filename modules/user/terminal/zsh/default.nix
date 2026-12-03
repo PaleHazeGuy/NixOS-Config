@@ -14,6 +14,8 @@ in
 		programs.zsh = {
 			enable = true;
 
+			localVariables.ZLE_RPROMPT_INDENT = 0;
+
 			autosuggestion = {
 				enable = true;
 				highlight = "fg=${c.outline}";
@@ -56,7 +58,12 @@ in
 				(lib.mkOrder 900 ''
 					source ${pkgs.zsh-powerlevel10k}/share/zsh-powerlevel10k/powerlevel10k.zsh-theme
 					source ~/.config/zsh/theme.zsh
-					source ~/.config/zsh/p10k.zsh
+					if [[ -r ~/.p10k.zsh ]]; then
+						source ~/.p10k.zsh
+					else
+						source ~/.config/zsh/p10k.zsh
+					fi
+					source ~/.config/zsh/p10k-theme.zsh
 				'')
 			];
 		};
@@ -70,6 +77,6 @@ in
 
 		home.sessionPath = [ "$HOME/.local/bin" ];
 
-		userSettings.dotconf.extra = [ ".oh-my-zsh" ".p10k.zsh" ];
+		userSettings.dotconf.extra = [ ".oh-my-zsh" ];
 	};
 }
