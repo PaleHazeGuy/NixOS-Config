@@ -15,4 +15,9 @@
 			default = "chromium";
 		};
 	};
+
+	options.userSettings.dotconf.extra = lib.mkOption {
+		type = lib.types.listOf lib.types.str;
+		default = [ ];
+	};
 }

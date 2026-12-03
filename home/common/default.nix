@@ -20,6 +20,7 @@
 
 			terminal = {
 				kitty.enable = true;
+				zsh.enable = true;
 			};
 
 			tools = {
