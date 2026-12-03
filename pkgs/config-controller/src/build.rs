@@ -116,6 +116,8 @@ pub fn run(config_dir: &Path, options: Options) -> Result<(), String> {
             println!("done, hyprland reloaded, reboot or umount to go back");
         }
         Mode::Switch => {
+            unmount_config(&stop)?;
+
             println!("==> backup ~/.config");
             dotconf::run(&dir, "backup")?;
 
@@ -126,6 +128,29 @@ pub fn run(config_dir: &Path, options: Options) -> Result<(), String> {
             let package = home_package(&dir, &home)?;
             execute(&mut Command::new(package.join("activate")), &stop)?;
             println!("done");
+        }
+    }
+    Ok(())
+}
+
+/// Unmounts what `--test` and `--live` mounted, so Home Manager can write there.
+fn unmount_config(stop: &AtomicBool) -> Result<(), String> {
+    let home = PathBuf::from(env::var_os("HOME").ok_or("HOME is not set")?);
+    for dir in [home.join(".config"), home] {
+        unmount_in(&dir, stop)?;
+    }
+    Ok(())
+}
+
+fn unmount_in(dir: &Path, stop: &AtomicBool) -> Result<(), String> {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return Ok(());
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if dotconf::is_home_mount(&path) {
+            unmount_all(&path, stop)?;
+            println!("unmounted {}", entry.file_name().to_string_lossy());
         }
     }
     Ok(())
@@ -167,10 +192,11 @@ fn mount_live(package: &Path, stop: &AtomicBool) -> Result<(), String> {
     mounted
 }
 
-/// Bind mounts the Home Manager `~/.config` folders over the real ones.
-/// A reboot drops the mounts and the real folders are untouched.
+/// Bind mounts the Home Manager `~/.config` folders and top-level files over the real ones.
+/// A reboot drops the mounts and the real files are untouched.
 fn mount_config(package: &Path, stop: &AtomicBool) -> Result<(), String> {
-    let config = PathBuf::from(env::var_os("HOME").ok_or("HOME is not set")?).join(".config");
+    let home = PathBuf::from(env::var_os("HOME").ok_or("HOME is not set")?);
+    let config = home.join(".config");
     let built = package
         .join("home-files/.config")
         .canonicalize()
@@ -187,27 +213,55 @@ fn mount_config(package: &Path, stop: &AtomicBool) -> Result<(), String> {
         let target = config.join(entry.file_name());
         fs::create_dir_all(&target).map_err(|e| format!("{}: {e}", target.display()))?;
 
-        let mounted = Command::new("mountpoint")
-            .arg("-q")
-            .arg(&target)
-            .status()
-            .is_ok_and(|s| s.success());
-        if mounted {
-            execute(
-                Command::new("sudo").args(["umount", "-l"]).arg(&target),
-                stop,
-            )?;
-        }
-        execute(
-            Command::new("sudo")
-                .args(["mount", "--bind"])
-                .arg(&source)
-                .arg(&target),
-            stop,
-        )?;
+        bind_mount(&source, &target, stop)?;
         println!("mounted {}", entry.file_name().to_string_lossy());
     }
+
+    let home_files = package.join("home-files");
+    let entries =
+        fs::read_dir(&home_files).map_err(|e| format!("{}: {e}", home_files.display()))?;
+    for entry in entries.flatten() {
+        let Ok(source) = entry.path().canonicalize() else {
+            continue;
+        };
+        if !source.is_file() {
+            continue;
+        }
+        let name = entry.file_name();
+        let target = home.join(&name);
+        // A symlink would send the mount into the store, and a missing file has nothing to cover.
+        if !fs::symlink_metadata(&target).is_ok_and(|m| m.is_file()) {
+            println!("skip {}: not a plain file", name.to_string_lossy());
+            continue;
+        }
+        bind_mount(&source, &target, stop)?;
+        println!("mounted {}", name.to_string_lossy());
+    }
     Ok(())
+}
+
+/// Unmounts every mount stacked on `path`, newest first.
+fn unmount_all(path: &Path, stop: &AtomicBool) -> Result<(), String> {
+    execute(
+        Command::new("sudo")
+            .args(["sh", "-c", "while umount -l \"$0\" 2>/dev/null; do :; done"])
+            .arg(path),
+        stop,
+    )
+}
+
+/// Bind mounts `source` over `target`, replacing an earlier mount of the Home Manager files.
+fn bind_mount(source: &Path, target: &Path, stop: &AtomicBool) -> Result<(), String> {
+    if dotconf::is_home_mount(target) {
+        unmount_all(target, stop)?;
+    }
+    execute(
+        Command::new("sudo")
+            .args(["mount", "--bind"])
+            .arg(source)
+            .arg(target),
+        stop,
+    )
 }
 
 /// Returns the path of the built Home Manager package.

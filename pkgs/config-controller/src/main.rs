@@ -19,7 +19,7 @@ const USAGE: &str = "usage: nxc <command>
   --backup                 with --debug: also run dotconf backup
   --yes                    skip the confirmation
   build --nxc              reinstall nxc itself
-  dotconf backup|restore   move ~/.config entries aside for Home Manager, or back
+  dotconf backup|restore   move files Home Manager writes aside, or back
   new <path>               create a module, then enable it
   enable <path>            enable or disable a module
 
