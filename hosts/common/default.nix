@@ -26,6 +26,8 @@
 
 	systemSettings = {
 		programs = {
+			audio.enable = true;
+			power-profiles.enable = true;
 			zsh.enable = true;
 		};
 	};
