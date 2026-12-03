@@ -28,6 +28,14 @@ in
 			type = lib.types.float;
 			default = 1.0;
 		};
+
+		bar.languages = lib.mkOption {
+			type = lib.types.attrsOf lib.types.str;
+			default = {
+				English = "EN";
+				Thai = "TH";
+			};
+		};
 	};
 
 	config = lib.mkIf cfg.enable {
@@ -48,6 +56,7 @@ in
 					readonly property real fillet: gap * 1.5
 					readonly property real opacity: ${toString opacity}
 					readonly property string font: "${theme.font.name}"
+					readonly property var languages: ${builtins.toJSON cfg.bar.languages}
 					readonly property url logo: "file://${pkgs.nixos-icons}/share/icons/hicolor/scalable/apps/nix-snowflake-white.svg"
 				}
 			'';

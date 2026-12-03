@@ -2,11 +2,16 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Wayland
+import Quickshell.Bluetooth
+import Quickshell.Networking
+import Quickshell.Services.Pipewire
 import Quickshell.Services.UPower
 import QtQuick
 import QtQuick.Effects
 
 Scope {
+	id: root
+
 	Colors { id: colors }
 	Assets { id: assets }
 	SystemClock { id: clock; precision: SystemClock.Minutes }
@@ -14,11 +19,44 @@ Scope {
 	Process { id: dispatch }
 
 	property var alerted: ({})
+	property string layout: "EN"
+
+	readonly property var sink: Pipewire.defaultAudioSink
+	readonly property var audio: sink !== null ? sink.audio : null
+
+	readonly property bool wifiUp: Networking.devices.values.some(d => d.type === DeviceType.Wifi && d.connected)
+	readonly property bool bluetoothUp: Bluetooth.defaultAdapter !== null && Bluetooth.defaultAdapter.enabled
+
+	PwObjectTracker { objects: [root.sink] }
+
+	function layoutCode(name) {
+		for (const language of Object.keys(assets.languages)) {
+			if (name.includes(language))
+				return assets.languages[language]
+		}
+		return name.slice(0, 2).toUpperCase()
+	}
+
+	Process {
+		running: true
+		command: ["hyprctl", "devices", "-j"]
+		stdout: StdioCollector {
+			onStreamFinished: {
+				const main = JSON.parse(text).keyboards.find(k => k.main)
+				if (main)
+					root.layout = root.layoutCode(main.active_keymap)
+			}
+		}
+	}
 
 	Connections {
 		target: Hyprland
 
 		function onRawEvent(event) {
+			if (event.name === "activelayout") {
+				root.layout = root.layoutCode(event.data.split(",").slice(1).join(","))
+				return
+			}
 			if (event.name !== "openwindow")
 				return
 			const id = parseInt(event.data.split(",")[1])
@@ -194,6 +232,44 @@ Scope {
 					anchors.centerIn: parent
 					spacing: 16
 
+					Text {
+						text: root.layout
+						color: colors.primary
+						font.family: assets.font
+						font.pixelSize: 13
+						font.weight: Font.DemiBold
+						anchors.verticalCenter: parent.verticalCenter
+						anchors.verticalCenterOffset: -1
+					}
+
+					Text {
+						visible: root.wifiUp
+						text: String.fromCodePoint(0xF1EB)
+						color: colors.primary
+						font.family: "FiraMono Nerd Font"
+						font.pixelSize: 14
+						anchors.verticalCenter: parent.verticalCenter
+					}
+
+					Text {
+						visible: root.bluetoothUp
+						text: String.fromCodePoint(0xF294)
+						color: colors.primary
+						font.family: "FiraMono Nerd Font"
+						font.pixelSize: 14
+						anchors.verticalCenter: parent.verticalCenter
+					}
+
+					Text {
+						visible: root.audio !== null
+						readonly property real level: root.audio === null || root.audio.muted ? 0 : root.audio.volume
+						text: String.fromCodePoint(root.audio !== null && root.audio.muted ? 0xF075F : level < 0.34 ? 0xF057F : level < 0.67 ? 0xF0580 : 0xF057E)
+						color: colors.primary
+						font.family: "FiraMono Nerd Font"
+						font.pixelSize: 16
+						anchors.verticalCenter: parent.verticalCenter
+					}
+
 					Row {
 						visible: battery !== null && battery.percentage > 0
 						spacing: 7
@@ -212,7 +288,7 @@ Scope {
 								id: cell
 								visible: false
 								text: String.fromCodePoint(parent.icons[parent.level])
-								color: battery.percentage < 0.2 && !parent.charging ? colors.error : colors.text
+								color: battery.percentage < 0.2 && !parent.charging ? colors.error : colors.primary
 								font.family: "FiraMono Nerd Font"
 								font.pixelSize: 17
 							}
@@ -249,25 +325,14 @@ Scope {
 						Text {
 							font.family: assets.font
 							text: Math.round(battery.percentage * 100) + "%"
-							color: colors.text
+							color: colors.primary
 							font.pixelSize: 13
 							font.weight: Font.DemiBold
 							anchors.verticalCenter: parent.verticalCenter
+							anchors.verticalCenterOffset: -1
 						}
 					}
 
-					Repeater {
-						model: ["", "", "", ""]
-
-						Text {
-							required property string modelData
-							text: modelData
-							color: colors.text
-							font.family: "FiraMono Nerd Font"
-							font.pixelSize: 14
-							anchors.verticalCenter: parent.verticalCenter
-						}
-					}
 				}
 			}
 		}
