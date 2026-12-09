@@ -7,6 +7,10 @@
 	};
 
 	colors = {
+		bar = "#d8e2f4";
+		barAccent = "#6078ee";
+		barText = "#20243d";
+		barTextDim = "#73778f";
 		background = "#d8e2f4";
 		surface = "#e8eefa";
 		surfaceHigh = "#f4f7fd";

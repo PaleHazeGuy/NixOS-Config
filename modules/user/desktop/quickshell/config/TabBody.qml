@@ -21,7 +21,7 @@ Shape {
 	height: tab.height
 
 	ShapePath {
-		fillColor: colors.background
+		fillColor: colors.bar
 		strokeColor: "transparent"
 
 		startX: 0

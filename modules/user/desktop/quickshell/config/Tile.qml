@@ -37,7 +37,7 @@ Rectangle {
 			Text {
 				anchors.centerIn: parent
 				text: tile.icon
-				color: tile.active ? colors.primaryText : colors.primary
+				color: tile.active ? colors.background : colors.primary
 				font.family: "FiraMono Nerd Font"
 				font.pixelSize: 17
 			}
