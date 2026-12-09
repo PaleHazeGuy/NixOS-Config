@@ -39,7 +39,7 @@ in
 	};
 
 	config = lib.mkIf cfg.enable {
-		home.packages = [ quickshell pkgs.nerd-fonts.fira-mono ];
+		home.packages = [ quickshell pkgs.nerd-fonts.fira-mono pkgs.hyprsunset ];
 
 		fonts.fontconfig.enable = true;
 
@@ -56,12 +56,14 @@ in
 					readonly property real fillet: gap * 1.5
 					readonly property real opacity: ${toString opacity}
 					readonly property string font: "${theme.font.name}"
+					readonly property string hyprshot: "${lib.getExe pkgs.hyprshot}"
+					readonly property string hyprsunset: "${lib.getExe pkgs.hyprsunset}"
 					readonly property var languages: ${builtins.toJSON cfg.bar.languages}
 					readonly property url logo: "file://${pkgs.nixos-icons}/share/icons/hicolor/scalable/apps/nix-snowflake-white.svg"
 				}
 			'';
 		};
 
-		userSettings.programs.desktop.hyprland.autostart = [ "quickshell" ];
+		userSettings.programs.desktop.hyprland.autostart = [ "${quickshell}/bin/quickshell" ];
 	};
 }
