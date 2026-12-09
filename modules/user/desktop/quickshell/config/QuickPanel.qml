@@ -16,6 +16,12 @@ PanelWindow {
 
 	required property var shell
 	property bool open: false
+	property bool centerOpen: false
+	property bool hoverMode: false
+	property rect quickTab: Qt.rect(0, 0, 0, 0)
+	property rect centerTab: Qt.rect(0, 0, 0, 0)
+	signal pointerMoved(bool inside)
+	signal stickRequested()
 	property real brightness: 0.5
 	property string view: "main"
 	property var pending: null
@@ -44,12 +50,54 @@ PanelWindow {
 
 	signal dismissed()
 
-	visible: open
+	visible: open || centerOpen
 	color: "transparent"
 	anchors { top: true; left: true; right: true; bottom: true }
 	exclusionMode: ExclusionMode.Ignore
-	WlrLayershell.layer: WlrLayer.Overlay
-	WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+	WlrLayershell.layer: WlrLayer.Top
+	WlrLayershell.keyboardFocus: open || centerOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+
+	function zones(tab, item) {
+		const left = Math.min(tab.x, item.x)
+		const right = Math.max(tab.x + tab.width, item.x + item.width)
+		const top = tab.y + tab.height
+		return [
+			tab,
+			Qt.rect(item.x, item.y, item.width, item.height),
+			Qt.rect(left, top, right - left, Math.max(0, item.y - top))
+		]
+	}
+
+	function within(rects, p) {
+		return rects.some(r => p.x >= r.x - 2 && p.x <= r.x + r.width + 2 && p.y >= r.y - 2 && p.y <= r.y + r.height + 2)
+	}
+
+	function inside(p) {
+		let rects = []
+		if (open)
+			rects = rects.concat(zones(quickTab, card))
+		if (centerOpen)
+			rects = rects.concat(zones(centerTab, centerCard))
+		return within(rects, p)
+	}
+
+	function onTab(p) {
+		return within([open ? quickTab : centerTab], p)
+	}
+
+	HoverHandler {
+		enabled: panel.hoverMode
+		onPointChanged: panel.pointerMoved(panel.inside(point.position))
+		onHoveredChanged: {
+			if (!hovered)
+				panel.pointerMoved(false)
+		}
+	}
+
+	onCenterOpenChanged: {
+		if (centerOpen)
+			centerCard.forceActiveFocus()
+	}
 
 	onOpenChanged: {
 		if (!open) {
@@ -241,17 +289,18 @@ PanelWindow {
 
 		property string icon
 		property string inner
+		property bool active: false
 		signal clicked()
 
 		width: 40
 		height: 40
 		radius: 20
-		color: area.containsMouse ? Qt.lighter(colors.surfaceHigh, 1.25) : colors.surfaceHigh
+		color: active ? colors.primary : area.containsMouse ? Qt.lighter(colors.surfaceHigh, 1.25) : colors.surfaceHigh
 
 		Text {
 			anchors.centerIn: parent
 			text: button.icon
-			color: colors.primary
+			color: button.active ? colors.primaryText : colors.primary
 			font.family: "FiraMono Nerd Font"
 			font.pixelSize: 16
 		}
@@ -261,7 +310,7 @@ PanelWindow {
 			anchors.centerIn: parent
 			anchors.verticalCenterOffset: -1.5
 			text: button.inner
-			color: colors.primary
+			color: button.active ? colors.primaryText : colors.primary
 			font.family: "FiraMono Nerd Font"
 			font.pixelSize: 8
 		}
@@ -533,12 +582,26 @@ PanelWindow {
 
 	MouseArea {
 		anchors.fill: parent
-		onClicked: panel.dismissed()
+		onClicked: mouse => {
+			if (panel.hoverMode && panel.onTab(Qt.point(mouse.x, mouse.y)))
+				panel.stickRequested()
+			else
+				panel.dismissed()
+		}
+	}
+
+	NotifCenter {
+		id: centerCard
+		shell: panel.shell
+		visible: panel.centerOpen
+		focus: true
+		onDismissed: panel.dismissed()
 	}
 
 	Rectangle {
 		id: card
 
+		visible: panel.open
 		x: parent.width - width - assets.gap
 		y: 40
 		width: 400
@@ -603,6 +666,18 @@ PanelWindow {
 					anchors.right: parent.right
 					spacing: 10
 
+					RoundButton {
+						icon: String.fromCodePoint(panel.shell.micMuted ? 0xF036D : 0xF036C)
+						active: panel.shell.micMuted
+						onClicked: panel.shell.toggleMic()
+					}
+					RoundButton {
+						icon: String.fromCodePoint(0xF037A)
+						onClicked: {
+							panel.dismissed()
+							panel.shell.openDisplay()
+						}
+					}
 					RoundButton {
 						icon: String.fromCodePoint(0xF0379)
 						inner: String.fromCodePoint(0xF0100)
@@ -742,7 +817,11 @@ PanelWindow {
 							icon: String.fromCodePoint(0xF11C)
 							title: "Keyboard"
 							subtitle: panel.shell.layout
-							active: false
+							active: panel.shell.oskOpen
+							onClicked: {
+								panel.shell.toggleOsk(panel.screen.name)
+								panel.dismissed()
+							}
 						}
 						Tile {
 							width: (parent.width - 12) / 2

@@ -18,19 +18,132 @@ Scope {
 
 	Process { id: dispatch }
 
+	Launcher { id: launcher }
+	Notifs { id: notifService; suppressed: root.centerOpen }
+	MediaState { id: mediaState }
+	Display { id: display }
+	Osd { }
+	Osk { id: osk; layout: root.layout; onDisplayRequested: display.toggle() }
+
+	readonly property bool oskOpen: osk.open
+	readonly property var notifs: notifService
+	readonly property var media: mediaState
+	readonly property var mics: Pipewire.nodes.values.filter(n => !n.isSink && !n.isStream && n.audio !== null)
+	readonly property bool micMuted: mics.length > 0 && mics.every(n => n.audio.muted)
+
+	PwObjectTracker { objects: root.mics }
+
+	function toggleMic() {
+		Quickshell.execDetached([assets.fnkeys, "mic-mute"])
+	}
+
+	function openDisplay() {
+		display.toggle()
+	}
+
+	function toggleOsk(screenName) {
+		osk.toggle(screenName)
+	}
+
 	property var alerted: ({})
 	property string layout: "EN"
 	property bool panelOpen: false
 	property string panelView: "main"
 	property string panelScreen: ""
 	property real lastClosed: 0
+	property bool centerOpen: false
+	property string centerScreen: ""
+
+	property bool hoverMode: false
+	property var tabs: ({})
+
+	function setTabs(name, center, quick) {
+		const next = Object.assign({}, tabs)
+		next[name] = { center: center, quick: quick }
+		tabs = next
+	}
+
+	Timer {
+		id: hoverOpen
+		property string kind
+		property string screen
+		interval: 200
+		onTriggered: root.openByHover(kind, screen)
+	}
+
+	Timer {
+		id: hoverClose
+		interval: 120
+		onTriggered: root.closeByHover()
+	}
+
+	function openByHover(kind, screenName) {
+		if (panelOpen || centerOpen)
+			return
+		hoverMode = true
+		if (kind === "quick") {
+			panelScreen = screenName
+			panelView = "main"
+			panelOpen = true
+		} else {
+			centerScreen = screenName
+			centerOpen = true
+		}
+	}
+
+	function closeByHover() {
+		if (!hoverMode)
+			return
+		panelOpen = false
+		centerOpen = false
+		hoverMode = false
+	}
+
+	function tabHover(kind, screenName, hovered) {
+		if (!hovered) {
+			hoverOpen.stop()
+			return
+		}
+		if (panelOpen || centerOpen)
+			return
+		hoverOpen.kind = kind
+		hoverOpen.screen = screenName
+		hoverOpen.restart()
+	}
+
+	function hoverPointer(inside) {
+		if (!hoverMode)
+			return
+		if (inside)
+			hoverClose.stop()
+		else if (!hoverClose.running)
+			hoverClose.start()
+	}
 
 	function togglePanel(screenName) {
 		if (Date.now() - lastClosed < 250)
 			return
+		hoverMode = false
 		panelScreen = screenName
 		panelView = "main"
 		panelOpen = !panelOpen
+	}
+
+	function toggleCenter(screenName) {
+		if (Date.now() - lastClosed < 250)
+			return
+		hoverMode = false
+		centerScreen = screenName
+		centerOpen = !centerOpen
+	}
+
+	IpcHandler {
+		target: "notifications"
+
+		function toggle(): void {
+			const monitor = Hyprland.focusedMonitor
+			root.toggleCenter(monitor !== null ? monitor.name : Quickshell.screens[0].name)
+		}
 	}
 
 	IpcHandler {
@@ -65,8 +178,19 @@ Scope {
 			screen: modelData
 			shell: root
 			open: root.panelOpen && root.panelScreen === modelData.name
+			centerOpen: root.centerOpen && root.centerScreen === modelData.name
+			hoverMode: root.hoverMode
+			quickTab: root.tabs[modelData.name] ? root.tabs[modelData.name].quick : Qt.rect(0, 0, 0, 0)
+			centerTab: root.tabs[modelData.name] ? root.tabs[modelData.name].center : Qt.rect(0, 0, 0, 0)
+			onPointerMoved: inside => root.hoverPointer(inside)
+			onStickRequested: {
+				hoverClose.stop()
+				root.hoverMode = false
+			}
 			onDismissed: {
 				root.panelOpen = false
+				root.centerOpen = false
+				root.hoverMode = false
 				root.panelView = "main"
 				root.lastClosed = Date.now()
 			}
@@ -117,6 +241,7 @@ Scope {
 	}
 
 	Process {
+		id: layoutProbe
 		running: true
 		command: ["hyprctl", "devices", "-j"]
 		stdout: StdioCollector {
@@ -133,7 +258,7 @@ Scope {
 
 		function onRawEvent(event) {
 			if (event.name === "activelayout") {
-				root.layout = root.layoutCode(event.data.split(",").slice(1).join(","))
+				layoutProbe.running = true
 				return
 			}
 			if (event.name !== "openwindow")
@@ -172,6 +297,13 @@ Scope {
 
 			readonly property real strip: 6
 
+			function publish() {
+				root.setTabs(modelData.name, Qt.rect(centerTab.x, centerTab.y, centerTab.width, centerTab.height), Qt.rect(rightTab.x, rightTab.y, rightTab.width, rightTab.height))
+			}
+
+			Component.onCompleted: publish()
+			onWidthChanged: publish()
+
 			Item {
 				anchors.fill: parent
 				opacity: assets.opacity
@@ -183,7 +315,7 @@ Scope {
 					x: leftTab.x
 					width: rightTab.x + rightTab.width - leftTab.x
 					height: win.strip
-					color: colors.background
+					color: colors.bar
 				}
 
 				TabBody { tab: leftTab; strip: win.strip; leftFlare: false }
@@ -220,7 +352,14 @@ Scope {
 							anchors.fill: logo
 							source: logo
 							colorization: 1
-							colorizationColor: colors.primary
+							colorizationColor: colors.barAccent
+						}
+
+						MouseArea {
+							anchors.fill: parent
+							anchors.margins: -6
+							cursorShape: Qt.PointingHandCursor
+							onClicked: launcher.toggle(win.modelData.name)
 						}
 					}
 
@@ -245,7 +384,7 @@ Scope {
 								width: active || area.containsMouse ? 22 : 7
 								height: 7
 								radius: 3.5
-								color: active ? colors.primary : alert ? colors.error : Qt.alpha(colors.text, 0.45)
+								color: active ? colors.barAccent : alert ? colors.error : Qt.alpha(colors.barText, 0.45)
 								anchors.verticalCenter: parent.verticalCenter
 
 								Behavior on width { NumberAnimation { duration: 150 } }
@@ -343,6 +482,14 @@ Scope {
 				height: 34
 				anchors.horizontalCenter: parent.horizontalCenter
 				width: center.implicitWidth + 32
+				onWidthChanged: win.publish()
+
+				MouseArea {
+					anchors.fill: parent
+					hoverEnabled: true
+					onContainsMouseChanged: root.tabHover("center", win.modelData.name, containsMouse)
+					onClicked: root.toggleCenter(win.modelData.name)
+				}
 
 				Row {
 					id: center
@@ -352,9 +499,16 @@ Scope {
 					Text {
 						font.family: assets.font
 						text: Qt.formatDateTime(clock.date, "ddd d MMM  h:mm AP")
-						color: colors.text
+						color: colors.barText
 						font.pixelSize: 13
 						font.weight: Font.DemiBold
+						anchors.verticalCenter: parent.verticalCenter
+					}
+
+					Visualizer {
+						visible: root.media.playing
+						active: visible
+						color: colors.barAccent
 						anchors.verticalCenter: parent.verticalCenter
 					}
 
@@ -365,7 +519,7 @@ Scope {
 						visible: app !== ""
 						font.family: assets.font
 						text: app.charAt(0).toUpperCase() + app.slice(1)
-						color: colors.textDim
+						color: colors.barTextDim
 						font.pixelSize: 13
 						elide: Text.ElideRight
 						width: Math.min(implicitWidth, 240)
@@ -380,6 +534,7 @@ Scope {
 				anchors.right: parent.right
 				anchors.rightMargin: 5.3
 				width: right.implicitWidth + 32
+				onWidthChanged: win.publish()
 
 				Row {
 					id: right
@@ -388,7 +543,7 @@ Scope {
 
 					Text {
 						text: root.layout
-						color: colors.primary
+						color: colors.barAccent
 						font.family: assets.font
 						font.pixelSize: 13
 						font.weight: Font.DemiBold
@@ -399,7 +554,7 @@ Scope {
 					Text {
 						visible: root.airplane
 						text: String.fromCodePoint(0xF072)
-						color: colors.primary
+						color: colors.barAccent
 						font.family: "FiraMono Nerd Font"
 						font.pixelSize: 14
 						anchors.verticalCenter: parent.verticalCenter
@@ -408,7 +563,7 @@ Scope {
 					Text {
 						visible: root.nightLight
 						text: String.fromCodePoint(0xF186)
-						color: colors.primary
+						color: colors.barAccent
 						font.family: "FiraMono Nerd Font"
 						font.pixelSize: 14
 						anchors.verticalCenter: parent.verticalCenter
@@ -417,7 +572,7 @@ Scope {
 					Text {
 						visible: PowerProfiles.profile !== PowerProfile.Balanced
 						text: String.fromCodePoint(root.profileIcon)
-						color: colors.primary
+						color: colors.barAccent
 						font.family: "FiraMono Nerd Font"
 						font.pixelSize: 14
 						anchors.verticalCenter: parent.verticalCenter
@@ -426,7 +581,7 @@ Scope {
 					Text {
 						visible: root.wifiUp
 						text: String.fromCodePoint(0xF1EB)
-						color: colors.primary
+						color: colors.barAccent
 						font.family: "FiraMono Nerd Font"
 						font.pixelSize: 14
 						anchors.verticalCenter: parent.verticalCenter
@@ -435,7 +590,7 @@ Scope {
 					Text {
 						visible: root.bluetoothUp
 						text: String.fromCodePoint(0xF294)
-						color: colors.primary
+						color: colors.barAccent
 						font.family: "FiraMono Nerd Font"
 						font.pixelSize: 14
 						anchors.verticalCenter: parent.verticalCenter
@@ -445,7 +600,16 @@ Scope {
 						visible: root.audio !== null
 						readonly property real level: root.audio === null || root.audio.muted ? 0 : root.audio.volume
 						text: String.fromCodePoint(root.audio !== null && root.audio.muted ? 0xF075F : level < 0.34 ? 0xF057F : level < 0.67 ? 0xF0580 : 0xF057E)
-						color: colors.primary
+						color: colors.barAccent
+						font.family: "FiraMono Nerd Font"
+						font.pixelSize: 16
+						anchors.verticalCenter: parent.verticalCenter
+					}
+
+					Text {
+						visible: root.micMuted
+						text: String.fromCodePoint(0xF036D)
+						color: colors.barAccent
 						font.family: "FiraMono Nerd Font"
 						font.pixelSize: 16
 						anchors.verticalCenter: parent.verticalCenter
@@ -459,13 +623,13 @@ Scope {
 						BatteryIcon {
 							percentage: battery.percentage
 							charging: root.charging
-							color: battery.percentage < 0.2 && !root.charging ? colors.error : colors.primary
+							color: battery.percentage < 0.2 && !root.charging ? colors.error : colors.barAccent
 							anchors.verticalCenter: parent.verticalCenter
 						}
 						Text {
 							font.family: assets.font
 							text: Math.round(battery.percentage * 100) + "%"
-							color: colors.primary
+							color: colors.barAccent
 							font.pixelSize: 13
 							font.weight: Font.DemiBold
 							anchors.verticalCenter: parent.verticalCenter
@@ -477,6 +641,8 @@ Scope {
 
 				MouseArea {
 					anchors.fill: parent
+					hoverEnabled: true
+					onContainsMouseChanged: root.tabHover("quick", win.modelData.name, containsMouse)
 					onClicked: root.togglePanel(win.modelData.name)
 				}
 			}

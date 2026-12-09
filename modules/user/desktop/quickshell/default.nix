@@ -3,6 +3,7 @@
 let
 	cfg = config.userSettings.programs.desktop.quickshell;
 	gap = config.userSettings.programs.desktop.hyprland.gaps.outer;
+	monitors = config.userSettings.programs.desktop.hyprland.monitors;
 	theme = config.userSettings.customization.theme;
 	opacity = theme.opacity;
 
@@ -57,6 +58,11 @@ in
 					readonly property real opacity: ${toString opacity}
 					readonly property string font: "${theme.font.name}"
 					readonly property string hyprshot: "${lib.getExe pkgs.hyprshot}"
+					readonly property string wtype: "${lib.getExe pkgs.wtype}"
+					readonly property string fnkeys: "${lib.getExe pkgs.fnkeys}"
+					readonly property string libinput: "${lib.getExe pkgs.libinput}"
+					readonly property string stdbuf: "${lib.getExe' pkgs.coreutils "stdbuf"}"
+					readonly property var monitors: ${builtins.toJSON monitors}
 					readonly property string hyprsunset: "${lib.getExe pkgs.hyprsunset}"
 					readonly property var languages: ${builtins.toJSON cfg.bar.languages}
 					readonly property url logo: "file://${pkgs.nixos-icons}/share/icons/hicolor/scalable/apps/nix-snowflake-white.svg"
