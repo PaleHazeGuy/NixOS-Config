@@ -192,6 +192,9 @@ fn mount_live(package: &Path, stop: &AtomicBool) -> Result<(), String> {
     mounted
 }
 
+/// Folders the apps write their logins into, a read-only mount would hide them.
+const KEEP: &[&str] = &["gh"];
+
 /// Bind mounts the Home Manager `~/.config` folders and top-level files over the real ones.
 /// A reboot drops the mounts and the real files are untouched.
 fn mount_config(package: &Path, stop: &AtomicBool) -> Result<(), String> {
@@ -208,6 +211,9 @@ fn mount_config(package: &Path, stop: &AtomicBool) -> Result<(), String> {
             continue;
         };
         if !source.is_dir() {
+            continue;
+        }
+        if KEEP.contains(&entry.file_name().to_string_lossy().as_ref()) {
             continue;
         }
         let target = config.join(entry.file_name());
