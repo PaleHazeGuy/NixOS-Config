@@ -21,7 +21,7 @@
 	users.users.${secrets.main-user.User.Name} = {
 		isNormalUser = true;
 		description = secrets.main-user.User.Description;
-		extraGroups = [ "networkmanager" "wheel" ];
+		extraGroups = [ "networkmanager" "wheel" "input" ];
 	};
 
 	systemSettings = {
