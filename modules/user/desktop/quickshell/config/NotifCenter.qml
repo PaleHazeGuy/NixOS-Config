@@ -51,50 +51,6 @@ Rectangle {
 			width: 400
 			spacing: 10
 
-			MprisCard {
-				width: parent.width
-				media: center.shell.media
-			}
-
-			Flickable {
-				width: parent.width
-				height: Math.min(Math.max(list.implicitHeight, 60), 420)
-				contentHeight: list.implicitHeight
-				clip: true
-				boundsBehavior: Flickable.StopAtBounds
-
-				Column {
-					id: list
-					width: parent.width
-					spacing: 8
-
-					Text {
-						visible: center.cards.length === 0
-						width: parent.width
-						height: 60
-						horizontalAlignment: Text.AlignHCenter
-						verticalAlignment: Text.AlignVCenter
-						font.family: assets.font
-						text: "No Notifications"
-						color: colors.textDim
-						font.pixelSize: 13
-					}
-
-					Repeater {
-						model: center.cards
-
-						NotifCard {
-							required property var modelData
-							width: list.width
-							notification: modelData
-							received: center.notifs.times[modelData.id] || center.now
-							now: center.now
-							onDismissed: modelData.dismiss()
-						}
-					}
-				}
-			}
-
 			Item {
 				width: parent.width
 				height: 36
@@ -159,6 +115,50 @@ Rectangle {
 						anchors.fill: parent
 						hoverEnabled: true
 						onClicked: center.notifs.clear()
+					}
+				}
+			}
+
+			MprisCard {
+				width: parent.width
+				media: center.shell.media
+			}
+
+			Flickable {
+				width: parent.width
+				height: Math.min(Math.max(list.implicitHeight, 60), 420)
+				contentHeight: list.implicitHeight
+				clip: true
+				boundsBehavior: Flickable.StopAtBounds
+
+				Column {
+					id: list
+					width: parent.width
+					spacing: 8
+
+					Text {
+						visible: center.cards.length === 0
+						width: parent.width
+						height: 60
+						horizontalAlignment: Text.AlignHCenter
+						verticalAlignment: Text.AlignVCenter
+						font.family: assets.font
+						text: "No Notifications"
+						color: colors.textDim
+						font.pixelSize: 13
+					}
+
+					Repeater {
+						model: center.cards
+
+						NotifCard {
+							required property var modelData
+							width: list.width
+							notification: modelData
+							received: center.notifs.times[modelData.id] || center.now
+							now: center.now
+							onDismissed: modelData.dismiss()
+						}
 					}
 				}
 			}
