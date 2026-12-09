@@ -46,6 +46,9 @@
 				claude-code.enable = true;
 				screenshot.enable = true;
 			};
+			apps = {
+				discord.enable = true;
+			};
 		};
 	};
 
