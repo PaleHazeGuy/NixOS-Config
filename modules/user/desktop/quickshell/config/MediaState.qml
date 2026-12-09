@@ -19,7 +19,7 @@ Scope {
 	readonly property string rawArt: {
 		if (player && player.trackArtUrl !== "")
 			return player.trackArtUrl
-		return videoId ? "https://i.ytimg.com/vi/" + videoId[1] + "/hqdefault.jpg" : ""
+		return videoId ? "https://i.ytimg.com/vi/" + videoId[1] + "/mqdefault.jpg" : ""
 	}
 	readonly property bool playing: player ? player.isPlaying : false
 
