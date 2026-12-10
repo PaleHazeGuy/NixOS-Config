@@ -7,7 +7,10 @@ import QtQml.Models
 Scope {
 	id: state
 
+	Assets { id: assets }
+
 	property string lastName: ""
+	property var levels: [0, 0, 0, 0]
 	property string art: ""
 	property string artKey: ""
 	property int artCount: 0
@@ -47,9 +50,26 @@ Scope {
 		copier.running = true
 	}
 
+	onPlayingChanged: {
+		if (!playing)
+			levels = [0, 0, 0, 0]
+	}
+
 	onRawArtChanged: refreshArt()
 	onKeyChanged: refreshArt()
 	Component.onCompleted: refreshArt()
+
+	Process {
+		running: state.playing
+		command: [assets.cava, "-p", assets.cavaConfig]
+		stdout: SplitParser {
+			onRead: line => {
+				const v = line.split(";").filter(x => x !== "").map(x => Math.min(1, parseInt(x) / 100))
+				if (v.length === 4)
+					state.levels = v
+			}
+		}
+	}
 
 	Process {
 		id: copier

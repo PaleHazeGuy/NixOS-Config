@@ -55,7 +55,7 @@ Item {
 				text: key.label
 				font.family: assets.font
 				font.pixelSize: key.compact || key.label.length > 2 ? 13 : 17
-				font.weight: Font.DemiBold
+				font.weight: assets.weight(key.label, true)
 				color: key.on ? colors.primaryText : colors.text
 			}
 		}

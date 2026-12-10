@@ -8,5 +8,8 @@
       Name = "name";
       Email = "email";
     };
+    Google = {
+      Calendar = "";
+    };
   };
 }

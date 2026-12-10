@@ -71,7 +71,7 @@ Rectangle {
 				text: card.player ? card.player.trackTitle : ""
 				color: colors.text
 				font.pixelSize: 13
-				font.weight: Font.DemiBold
+				font.weight: assets.weight(text, true)
 				elide: Text.ElideRight
 			}
 

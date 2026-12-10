@@ -21,6 +21,7 @@ Scope {
 	Launcher { id: launcher }
 	Notifs { id: notifService; suppressed: root.centerOpen }
 	MediaState { id: mediaState }
+	Gestures { onSwipeUp: if (!root.oskOpen) root.toggleOsk() }
 	Display { id: display }
 	Osd { }
 	Osk { id: osk; layout: root.layout; onDisplayRequested: display.toggle() }
@@ -507,7 +508,7 @@ Scope {
 
 					Visualizer {
 						visible: root.media.playing
-						active: visible
+						levels: root.media.levels
 						color: colors.barAccent
 						anchors.verticalCenter: parent.verticalCenter
 					}

@@ -15,12 +15,30 @@ Scope {
 	property string screenName: ""
 	property var times: ({})
 	property var popups: []
+	readonly property int maxPopups: 4
+	property var deadlines: ({})
 
 	readonly property var history: server.trackedNotifications
 	readonly property var toasts: popups.filter(n => history.values.indexOf(n) >= 0)
 
 	function drop(n) {
 		popups = popups.filter(x => x !== n)
+	}
+
+	function touch(id) {
+		deadlines[id] = Date.now() + 3000
+	}
+
+	Timer {
+		interval: 250
+		repeat: true
+		running: root.popups.length > 0
+		onTriggered: {
+			const now = Date.now()
+			const alive = root.popups.filter(n => !(root.deadlines[n.id] <= now))
+			if (alive.length !== root.popups.length)
+				root.popups = alive
+		}
 	}
 
 	function clear() {
@@ -46,7 +64,9 @@ Scope {
 				return
 			const monitor = Hyprland.focusedMonitor
 			root.screenName = monitor !== null ? monitor.name : Quickshell.screens[0].name
-			root.popups = root.popups.concat([n])
+			if (n.urgency !== NotificationUrgency.Critical && n.expireTimeout !== 0)
+				root.deadlines[n.id] = Date.now() + (n.expireTimeout > 0 ? n.expireTimeout : 6000)
+			root.popups = root.popups.concat([n]).slice(-root.maxPopups)
 		}
 	}
 
@@ -60,37 +80,47 @@ Scope {
 			color: "transparent"
 			anchors { top: true }
 			margins.top: 48
-			implicitWidth: 380
-			implicitHeight: Math.max(stack.implicitHeight, 1)
+			implicitWidth: 380 * assets.notifScale
+			implicitHeight: Math.max(stack.implicitHeight * assets.notifScale, 1)
 			exclusionMode: ExclusionMode.Ignore
 			WlrLayershell.layer: WlrLayer.Overlay
-			mask: Region { item: stack }
+			mask: Region { item: holder }
 
-			Column {
-				id: stack
+			Item {
+				id: holder
 				width: parent.width
-				spacing: 8
+				height: stack.implicitHeight * assets.notifScale
 
-				Repeater {
-					model: root.toasts
+				Column {
+					id: stack
+					width: 380
+					spacing: 8
+					scale: assets.notifScale
+					transformOrigin: Item.TopLeft
 
-					NotifCard {
-						id: toast
-						required property var modelData
+					Repeater {
+						model: root.toasts
 
-						width: stack.width
-						notification: modelData
-						received: root.times[modelData.id] || Date.now()
+						NotifCard {
+							id: toast
+							required property var modelData
 
-						Timer {
-							interval: toast.modelData.expireTimeout > 0 ? toast.modelData.expireTimeout * 1000 : 6000
-							running: toast.modelData.urgency !== NotificationUrgency.Critical && !toast.hovered
-							onTriggered: root.drop(toast.modelData)
-						}
+							width: stack.width
+							onBar: true
+							notification: modelData
+							received: root.times[modelData.id] || Date.now()
 
-						onDismissed: {
-							root.drop(modelData)
-							modelData.dismiss()
+							Timer {
+								interval: 500
+								repeat: true
+								running: toast.hovered && root.deadlines[toast.modelData.id] !== undefined
+								onTriggered: root.touch(toast.modelData.id)
+							}
+
+							onDismissed: {
+								root.drop(modelData)
+								modelData.dismiss()
+							}
 						}
 					}
 				}

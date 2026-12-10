@@ -143,12 +143,34 @@ Scope {
 								x: 12
 								spacing: 12
 
-								Image {
+								Item {
+									id: slot
 									width: 28
 									height: 28
-									sourceSize: Qt.size(56, 56)
-									source: Quickshell.iconPath(modelData.icon, "application-x-executable")
 									anchors.verticalCenter: parent.verticalCenter
+
+									readonly property string path: modelData.icon.startsWith("/")
+										? "file://" + modelData.icon
+										: Quickshell.iconPath(modelData.icon, true)
+
+									Image {
+										id: art
+										anchors.fill: parent
+										visible: slot.path !== "" && status !== Image.Error
+										sourceSize: Qt.size(128, 128)
+										source: slot.path
+										mipmap: true
+										smooth: true
+									}
+
+									Text {
+										anchors.centerIn: parent
+										visible: slot.path === "" || art.status === Image.Error
+										text: ""
+										font.family: assets.font
+										font.pixelSize: 20
+										color: picked ? colors.primaryText : colors.textDim
+									}
 								}
 
 								Column {
@@ -159,7 +181,7 @@ Scope {
 										text: modelData.name
 										color: picked ? colors.primaryText : colors.text
 										font.pixelSize: 14
-										font.weight: Font.DemiBold
+										font.weight: assets.weight(text, true)
 									}
 
 									Text {

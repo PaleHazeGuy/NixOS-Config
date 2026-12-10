@@ -1,5 +1,7 @@
 {
 	writeShellApplication,
+	runCommand,
+	python3,
 	wireplumber,
 	pipewire,
 	brightnessctl,
@@ -13,6 +15,9 @@
 	gawk,
 }:
 
+let
+	pop = runCommand "pop.wav" { nativeBuildInputs = [ python3 ]; } "python3 ${./pop.py} $out";
+in
 writeShellApplication {
 	name = "fnkeys";
 	runtimeInputs = [
@@ -37,6 +42,10 @@ writeShellApplication {
 			qs ipc call osd popup "$(( $1 ))" "$2" "$3" > /dev/null 2>&1 || true
 		}
 
+		pop() {
+			pw-play --volume 1.0 ${pop} > /dev/null 2>&1 &
+		}
+
 		volume() {
 			out=$(wpctl get-volume @DEFAULT_AUDIO_SINK@)
 			pct=$(echo "$out" | awk '{ printf "%d", $2 * 100 }')
@@ -45,6 +54,7 @@ writeShellApplication {
 				*)
 					if [ "$pct" -gt 50 ]; then icon=0xf028; else icon=0xf027; fi
 					osd "$icon" "Volume" "$pct"
+					pop
 					;;
 			esac
 		}
@@ -112,6 +122,7 @@ writeShellApplication {
 		}
 
 		case "''${1:-}" in
+			pop) pop ;;
 			mute) wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle; volume ;;
 			volume-down) wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-; volume ;;
 			volume-up) wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+; volume ;;
@@ -146,7 +157,7 @@ writeShellApplication {
 				fi
 				;;
 			*)
-				echo "usage: fnkeys <mute|volume-down|volume-up|mic-mute|profile|screenshot|brightness-down|brightness-up|touchpad|kbd-light|airplane>" >&2
+				echo "usage: fnkeys <pop|mute|volume-down|volume-up|mic-mute|profile|screenshot|brightness-down|brightness-up|touchpad|kbd-light|airplane>" >&2
 				exit 1
 				;;
 		esac

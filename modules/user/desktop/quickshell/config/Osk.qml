@@ -39,6 +39,8 @@ Scope {
 		if (m[2] === "pressed") {
 			next[m[1]] = true
 			idle.restart()
+			if (m[1] === "CAPSLOCK")
+				flip("caps")
 		} else {
 			delete next[m[1]]
 		}
@@ -76,6 +78,10 @@ Scope {
 		return key.t !== undefined && /^[a-z]$/.test(key.t)
 	}
 
+	function shown(c) {
+		return /^[\u0E31\u0E34-\u0E3A\u0E47-\u0E4E]$/.test(c) ? "\u25CC" + c : c
+	}
+
 	function send(args) {
 		Quickshell.execDetached([assets.wtype].concat(args))
 	}
@@ -91,10 +97,6 @@ Scope {
 				displayRequested()
 			else
 				Quickshell.execDetached([assets.fnkeys, key.fnAction])
-			return
-		}
-		if (key.action === "layout") {
-			Quickshell.execDetached(["hyprctl", "switchxkblayout", "all", "next"])
 			return
 		}
 		if (key.action === "hide") {
@@ -124,8 +126,19 @@ Scope {
 	readonly property var rows: {
 		const symbols = { grave: "GRAVE", minus: "MINUS", equal: "EQUAL", bracketleft: "LEFTBRACE", bracketright: "RIGHTBRACE", backslash: "BACKSLASH", semicolon: "SEMICOLON", apostrophe: "APOSTROPHE", comma: "COMMA", period: "DOT", slash: "SLASH" }
 		const specials = { Escape: "ESC", Return: "ENTER", BackSpace: "BACKSPACE", Prior: "PAGEUP", Next: "PAGEDOWN" }
-		const sides = { shift: ["LEFTSHIFT", "RIGHTSHIFT"], caps: ["CAPSLOCK"], ctrl: ["LEFTCTRL", "RIGHTCTRL"], alt: ["LEFTALT", "RIGHTALT"], logo: ["LEFTMETA", "RIGHTMETA"] }
-		const ch = (t, s, k, w) => ({ t: t, s: s, k: k, w: w || 1, ev: [symbols[k] || k.toUpperCase()] })
+		const sides = { shift: ["LEFTSHIFT", "RIGHTSHIFT"], caps: ["CAPSLOCK"], ctrl: ["LEFTCTRL", "RIGHTCTRL"], alt: ["LEFTALT", "RIGHTALT"], logo: ["LEFTMETA", "RIGHTMETA"], fn: ["FN"] }
+		const thai = {
+			grave: ["_", "%"], "1": ["ๅ", "+"], "2": ["/", "๑"], "3": ["-", "๒"], "4": ["ภ", "๓"], "5": ["ถ", "๔"], "6": ["ุ", "ู"],
+			"7": ["ึ", "฿"], "8": ["ค", "๕"], "9": ["ต", "๖"], "0": ["จ", "๗"], minus: ["ข", "๘"], equal: ["ช", "๙"],
+			q: ["ๆ", "๐"], w: ["ไ", "\""], e: ["ำ", "ฎ"], r: ["พ", "ฑ"], t: ["ะ", "ธ"], y: ["ั", "ํ"], u: ["ี", "๊"], i: ["ร", "ณ"],
+			o: ["น", "ฯ"], p: ["ย", "ญ"], bracketleft: ["บ", "ฐ"], bracketright: ["ล", ","], backslash: ["ฃ", "ฅ"],
+			a: ["ฟ", "ฤ"], s: ["ห", "ฆ"], d: ["ก", "ฏ"], f: ["ด", "โ"], g: ["เ", "ฌ"], h: ["้", "็"], j: ["่", "๋"], k: ["า", "ษ"],
+			l: ["ส", "ศ"], semicolon: ["ว", "ซ"], apostrophe: ["ง", "."],
+			z: ["ผ", "("], x: ["ป", ")"], c: ["แ", "ฉ"], v: ["อ", "ฮ"], b: ["ิ", "ฺ"], n: ["ื", "์"], m: ["ท", "?"],
+			comma: ["ม", "ฒ"], period: ["ใ", "ฬ"], slash: ["ฝ", "ฦ"],
+		}
+		const isThai = root.layout === "TH"
+		const ch = (t, s, k, w) => ({ t: isThai ? thai[k][0] : t, s: isThai ? thai[k][1] : s, k: k, w: w || 1, ev: [symbols[k] || k.toUpperCase()] })
 		const named = (l, name, w, repeat) => ({ l: l, name: name, w: w, dark: true, repeat: repeat === true, ev: [specials[name] || name.toUpperCase()] })
 		const arrow = (l, name, fnL, fnName) => Object.assign(named(l, name, 1.1, true), { fnL: fnL, fnName: fnName })
 		const mod = (l, m, w) => ({ l: l, mod: m, w: w, dark: true, ev: sides[m] })
@@ -241,9 +254,9 @@ Scope {
 									if (modelData.t === undefined)
 										return ""
 									const up = root.shiftNow || (root.held.caps && root.isLetter(modelData))
-									return up ? modelData.s : modelData.t
+									return root.shown(up ? modelData.s : modelData.t)
 								}
-								hint: modelData.s !== undefined && !root.isLetter(modelData) ? (root.shiftNow ? modelData.t : modelData.s) : ""
+								hint: modelData.s !== undefined && !root.isLetter(modelData) ? root.shown(root.shiftNow ? modelData.t : modelData.s) : ""
 								onTapped: root.press(modelData)
 							}
 						}

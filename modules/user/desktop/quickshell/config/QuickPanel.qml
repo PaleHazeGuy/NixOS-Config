@@ -14,6 +14,12 @@ PanelWindow {
 	Colors { id: colors }
 	Assets { id: assets }
 
+	Timer {
+		id: popTimer
+		interval: 180
+		onTriggered: Quickshell.execDetached([assets.fnkeys, "pop"])
+	}
+
 	required property var shell
 	property bool open: false
 	property bool centerOpen: false
@@ -712,7 +718,7 @@ PanelWindow {
 						readonly property real level: panel.audio === null || panel.audio.muted ? 0 : panel.audio.volume
 						icon: String.fromCodePoint(panel.audio !== null && panel.audio.muted ? 0xF075F : level < 0.34 ? 0xF057F : level < 0.67 ? 0xF0580 : 0xF057E)
 						value: panel.audio === null ? 0 : panel.audio.volume
-						onMoved: v => { if (panel.audio !== null) panel.audio.volume = v }
+						onMoved: v => { if (panel.audio !== null) { panel.audio.volume = v; popTimer.restart() } }
 						onIconClicked: { if (panel.audio !== null) panel.audio.muted = !panel.audio.muted }
 					}
 			}
