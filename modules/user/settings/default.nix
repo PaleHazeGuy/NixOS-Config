@@ -12,7 +12,7 @@
 		};
 		browser = lib.mkOption {
 			type = lib.types.str;
-			default = "chromium";
+			default = "zen-browser";
 		};
 	};
 
