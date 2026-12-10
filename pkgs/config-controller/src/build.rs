@@ -22,6 +22,7 @@ pub enum Mode {
     Debug,
     Test,
     Live,
+    Home,
     Switch,
 }
 
@@ -81,7 +82,7 @@ pub fn run(config_dir: &Path, options: Options) -> Result<(), String> {
 
     let dir_text = dir.display();
 
-    if mode != Mode::Live {
+    if !matches!(mode, Mode::Live | Mode::Home) {
         println!("==> build NixOS ({host})");
         nix_build(
             &format!("{dir_text}#nixosConfigurations.{host}.config.system.build.toplevel"),
@@ -114,6 +115,14 @@ pub fn run(config_dir: &Path, options: Options) -> Result<(), String> {
             println!("==> mount ~/.config");
             mount_live(&home_package(&dir, &home)?, &stop)?;
             println!("done, hyprland reloaded, reboot or umount to go back");
+        }
+        Mode::Home => {
+            unmount_config(&stop)?;
+
+            println!("==> activate Home Manager");
+            let package = home_package(&dir, &home)?;
+            execute(&mut Command::new(package.join("activate")), &stop)?;
+            println!("done");
         }
         Mode::Switch => {
             unmount_config(&stop)?;
@@ -409,7 +418,7 @@ fn nix_build(target: &str, stop: &AtomicBool) -> Result<(), String> {
     )
 }
 
-fn execute(command: &mut Command, stop: &AtomicBool) -> Result<(), String> {
+pub fn execute(command: &mut Command, stop: &AtomicBool) -> Result<(), String> {
     if stop.load(Ordering::Relaxed) {
         return Err("interrupted".to_string());
     }
