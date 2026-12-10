@@ -64,6 +64,7 @@ in
 						source ~/.config/zsh/p10k.zsh
 					fi
 					source ~/.config/zsh/p10k-theme.zsh
+					source ~/.config/zsh/pkill.zsh
 				'')
 			];
 		};
