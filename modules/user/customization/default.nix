@@ -44,6 +44,15 @@ in
 
 	config.fonts.fontconfig.enable = true;
 
+	config.xdg.configFile."fontconfig/conf.d/60-thai.conf".text = ''
+		<fontconfig>
+			<match target="pattern">
+				<test name="family" qual="any"><string>${cfg.font.name}</string></test>
+				<edit name="family" mode="append" binding="strong"><string>Noto Sans Thai</string></edit>
+			</match>
+		</fontconfig>
+	'';
+
 	config.userSettings.customization.theme = {
 		opacity = lib.mkDefault theme.opacity;
 		font.name = lib.mkDefault theme.font.name;
