@@ -5,7 +5,7 @@
 		defaultApps = {
 			terminal = "kitty";
 			explorer = "nautilus";
-			browser = "chromium";
+			browser = "zen-browser";
 		};
 
 		programs = {
@@ -19,6 +19,10 @@
 			};
 
 			desktop = {
+				cursor.enable = true;
+				gtk-theme.enable = true;
+				wl-clipboard.enable = true;
+				xdg.enable = true;
 				hyprland = {
 					enable = true;
 					kbLayout = "us,th";
@@ -32,7 +36,7 @@
 							output = "";
 							mode = "preferred";
 							position = "auto";
-							scale = "1.33";
+							scale = "1.25";
 						}
 					];
 				};
@@ -42,12 +46,18 @@
 				};
 			};
 
+			browser = {
+				zen-browser.enable = true;
+			};
+
 			tools = {
 				claude-code.enable = true;
 				screenshot.enable = true;
 			};
 			apps = {
+				claude-code.enable = true;
 				discord.enable = true;
+				ytm-rs.enable = true;
 			};
 		};
 	};
