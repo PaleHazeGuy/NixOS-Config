@@ -14,6 +14,9 @@ hl.config({
 	decoration = {
 		rounding = 8,
 	},
+	xwayland = {
+		use_nearest_neighbor = false,
+	},
 	dwindle = {
 		preserve_split = true,
 	},

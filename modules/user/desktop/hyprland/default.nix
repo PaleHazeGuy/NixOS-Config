@@ -58,6 +58,7 @@ in
 		wayland.windowManager.hyprland = {
 			enable = true;
 			configType = "lua";
+			portalPackage = null;
 			extraConfig = ''
 				for _, name in ipairs({ ${lib.concatMapStringsSep ", " builtins.toJSON moduleNames} }) do
 					require("modules." .. name)
@@ -80,7 +81,10 @@ in
 				colors = lib.mapAttrs (_: toRgba) theme.colors;
 				gaps_in = cfg.gaps.inner;
 				gaps_out = cfg.gaps.outer;
-			} // lib.optionalAttrs (theme.wallpaper != null) { wallpaper = wallpaperCmd; })}\n";
+			} // lib.optionalAttrs (theme.wallpaper != null) { wallpaper = wallpaperCmd; }
+			// lib.optionalAttrs (config.home.pointerCursor != null) {
+				cursor = { inherit (config.home.pointerCursor) name size; };
+			})}\n";
 		};
 
 		home.packages = [ pkgs.brightnessctl ];
