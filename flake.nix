@@ -8,6 +8,14 @@
 			url = "github:nix-community/home-manager";
 			inputs.nixpkgs.follows = "nixpkgs";
 		};
+		ytm-rs = {
+			url = "github:grapedjuice/ytm-rs";
+			inputs.nixpkgs.follows = "nixpkgs";
+		};
+		zen-browser = {
+			url = "github:youwen5/zen-browser-flake";
+			inputs.nixpkgs.follows = "nixpkgs";
+		};
 	};
 
 	outputs = { self, nixpkgs, home-manager, ... } @ inputs: let
